@@ -46,13 +46,14 @@ export function SideChatMenu({ readItems, onSelect, onRemove, onClose }: {
     if (restoreFocus && root.current) focusSideComposer(conversationViewOf(root.current))
     onClose()
   }
-  const reveal = (element: HTMLElement | null): void => {
+  const reveal = (element: HTMLElement | null): boolean => {
     const list = viewport.current
-    if (!list || !element) return
+    if (!list || !element) return false
     const bounds = list.getBoundingClientRect()
     const row = (element.closest('[data-sidenote-side-menu-row]') ?? element).getBoundingClientRect()
     if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
     else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
+    return row.bottom <= bounds.top || row.top >= bounds.bottom
   }
 
   useLayoutEffect(() => {
@@ -118,7 +119,12 @@ export function SideChatMenu({ readItems, onSelect, onRemove, onClose }: {
       return
     }
     if (event.target !== search.current || !active || confirming) return
-    if (event.key === 'Enter') { event.preventDefault(); select(active); return }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      // A manual scroll can hide the keyboard highlight while search keeps focus.
+      if (!event.repeat && !reveal(selectedRow.current)) select(active)
+      return
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (shown.length === 1) return
