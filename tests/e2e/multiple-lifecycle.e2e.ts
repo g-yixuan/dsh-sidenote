@@ -147,12 +147,39 @@ test('side history: retains more than five, searches, confirms removal and reope
   await expect(history).toHaveCount(names.length)
   await expect(history.first()).toContainText(names.at(-1)!)
   await expect(search).toBeFocused()
+  // The opening viewport fits New plus four history rows; the fifth is scrollable.
+  await expect(history.nth(3)).toBeInViewport({ ratio: 1 })
+  await expect(history.nth(4)).not.toBeInViewport()
   // Match the original host picker: the secondary time stays on the same row.
   const [titleBox, timeBox] = await Promise.all((await history.first().locator('span').all()).map(element => element.boundingBox()))
   expect(Math.abs((titleBox!.y + titleBox!.height / 2) - (timeBox!.y + timeBox!.height / 2))).toBeLessThan(5)
   const composerBox = await mainOf(page).locator('[data-composer-card]').boundingBox()
   expect(Math.abs((await menu.boundingBox())!.width - composerBox!.width)).toBeLessThan(12)
   await page.screenshot({ path: test.info().outputPath('history-menu.png') })
+  // Pause over the remove icon in a scrollable history. Neither the hit target
+  // nor its opacity may oscillate when the tooltip appears.
+  const hovered = remove('History interval')
+  await expect(hovered).toBeInViewport()
+  const iconBefore = (await hovered.boundingBox())!
+  await page.mouse.move(iconBefore.x + iconBefore.width / 2, iconBefore.y + iconBefore.height / 2)
+  const stableHover = await hovered.evaluate(button => new Promise<boolean>(resolve => {
+    const rect = button.getBoundingClientRect()
+    const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    const start = performance.now()
+    let stable = true
+    const sample = () => {
+      const hit = document.elementFromPoint(point.x, point.y)
+      const current = button.getBoundingClientRect()
+      stable &&= getComputedStyle(button).opacity === '1' && button.contains(hit) && Math.abs(current.y - rect.y) < 1
+      if (performance.now() - start < 1000) requestAnimationFrame(sample)
+      else resolve(stable)
+    }
+    requestAnimationFrame(sample)
+  }))
+  expect(stableHover).toBe(true)
+  await expect(page.getByRole('tooltip').filter({ hasText: /^(Remove|移除)$/ })).toBeVisible()
+  expect(Math.abs((await hovered.boundingBox())!.y - iconBefore.y)).toBeLessThan(1)
+  expect(Math.abs((await mainOf(page).locator('[data-composer-card]').boundingBox())!.y - composerBox!.y)).toBeLessThan(1)
   await menu.getByRole('button', { name: /^(New side chat|新建侧边聊天)/ }).hover()
   await search.hover()
   await search.press('ArrowUp')
@@ -173,9 +200,15 @@ test('side history: retains more than five, searches, confirms removal and reope
   await row('History chemistry').hover()
   await expect(remove('History chemistry')).toHaveCSS('opacity', '1')
   await page.screenshot({ path: test.info().outputPath('history-hover.png') })
+  const before = await row('History chemistry').boundingBox()
+  const menuBefore = await menu.boundingBox()
   await remove('History chemistry').click()
-  await expect(menu.getByText(/conversation remains in DSH|原会话仍保存在 DSH/)).toBeVisible()
+  await expect(menu.getByText(/Kept in DSH|原会话保留/)).toBeVisible()
   await expect(menu.getByRole('button', { name: /^(Cancel|取消)$/ })).toBeFocused()
+  const confirmation = menu.locator('[data-sidenote-side-menu-row]').filter({ has: page.getByRole('button', { name: /^(Cancel|取消)$/ }) })
+  expect(Math.abs((await confirmation.boundingBox())!.height - before!.height)).toBeLessThan(1)
+  expect(Math.abs((await confirmation.boundingBox())!.y - before!.y)).toBeLessThan(1)
+  expect(Math.abs((await menu.boundingBox())!.height - menuBefore!.height)).toBeLessThan(1)
   await page.screenshot({ path: test.info().outputPath('history-confirm.png') })
   await menu.getByRole('button', { name: /^(Cancel|取消)$/ }).click()
   await expect(history).toHaveCount(1)
