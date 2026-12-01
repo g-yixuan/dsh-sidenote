@@ -30,6 +30,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       host-matrix: ${{ steps.hosts.outputs.matrix }}
+      desktop-matrix: ${{ steps.desktop-hosts.outputs.matrix }}
       host-mode: ${{ steps.plan.outputs.host-mode }}
       tree: ${{ steps.plan.outputs.tree }}
       environment: ${{ steps.plan.outputs.environment }}
@@ -55,6 +56,15 @@ jobs:
           SHARDS: ${{ steps.plan.outputs.host-mode == 'smoke' && '1' || '4' }}
         run: |
           matrix=$(node scripts/host-window.mjs --shards "$SHARDS")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - name: Resolve Desktop regression targets
+        id: desktop-hosts
+        env:
+          DISCOVER: ${{ github.event_name == 'schedule' || inputs.host-canary == true }}
+        run: |
+          args=()
+          if [ "$DISCOVER" = true ]; then args+=(--discover); fi
+          matrix=$(node scripts/desktop-hosts.mjs "${args[@]}")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - name: Arch gates (分层/边界/预算)
         run: pnpm check:arch
@@ -132,17 +142,47 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  desktop-mount:
+    needs: ci
+    name: desktop-mount (${{ matrix.version }}, ${{ matrix.scenario }}, macOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.ci.outputs.desktop-matrix) }}
+    env:
+      DSH_DESKTOP_VERSION: ${{ matrix.version }}
+      DSH_DESKTOP_SCENARIO: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build and mount the current tarball in the signed Desktop app
+        run: pnpm test:desktop
+      - name: Upload Desktop renderer evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-evidence-${{ matrix.version }}-${{ matrix.scenario }}
+          path: test-results/desktop/
+          if-no-files-found: ignore
+
   host-compatibility:
     if: always()
-    needs: [ci, plugin-mount]
+    needs: [ci, plugin-mount, desktop-mount]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require CI and every boundary host to succeed
+      - name: Require CI, every Web boundary host and every Desktop smoke to succeed
         env:
           CI_RESULT: ${{ needs.ci.result }}
           HOST_RESULT: ${{ needs.plugin-mount.result }}
-        run: test "$CI_RESULT" = success && test "$HOST_RESULT" = success
+          DESKTOP_RESULT: ${{ needs.desktop-mount.result }}
+        run: test "$CI_RESULT" = success && test "$HOST_RESULT" = success && test "$DESKTOP_RESULT" = success
       # A later run can only reuse this proof after the complete workflow passed.
       # Record the actual checkout tree, including GitHub's PR merge result.
       - name: Validated ${{ needs.ci.outputs.host-mode }} tree ${{ needs.ci.outputs.tree }} environment ${{ needs.ci.outputs.environment }}

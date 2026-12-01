@@ -63,6 +63,7 @@
     "watch": "tsdown --watch",
     "test": "vitest run",
     "test:mount": "bash scripts/e2e-mount.sh",
+    "test:desktop": "pnpm build && pnpm pack && bash scripts/e2e-desktop.sh",
     "test:compat": "bash scripts/e2e-upgrade.sh",
     "pretest:mount": "pnpm build && pnpm pack",
     "check:arch": "node scripts/check-arch.mjs"

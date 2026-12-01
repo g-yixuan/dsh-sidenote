@@ -353,8 +353,8 @@ export interface ConversationSnapshot {
 
 export interface Context {
   /**
-   * 惰性非追踪服务读（运行时事实：context proxy 的 reflect.get）——
-   * 读取不在 inject 清单里的服务（conversation / commandUi）的唯一通道。
+   * 惰性非追踪服务读。不能保证绕过宿主的注入门禁，也不会等待服务注册；
+   * 需要订阅、注册或跟随生命周期的可选服务通过 `ctx.inject([...], scope => ...)` 获取。
    * （`ctx.effect` 无需镜像：公开 cordis 包的 fiber.d.ts 已通过接口合并
    * 提供 `effect(execute, label?)`。）
    */
