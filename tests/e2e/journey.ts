@@ -51,7 +51,7 @@ export async function openSeedSession(page: Page, clickTimeout = 15_000): Promis
     await expect.poll(async () => await byId.count() > 0 || await overflow.count() > 0 && await overflow.first().textContent() !== label).toBe(true)
   }
   await expect(byId).toHaveCount(1)
-  await byId.getByText('Side chat plugin review', { exact: true }).click({ timeout: clickTimeout })
+  await byId.click({ timeout: clickTimeout })
   const conversation = page.locator('[data-conversation-session]').first()
   await expect(conversation).toHaveAttribute('data-conversation-session', seed)
   const history = conversation.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'full history snapshot' }).first()

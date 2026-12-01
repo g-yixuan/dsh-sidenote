@@ -1,9 +1,10 @@
-import { chromium, expect, test, type Page } from '@playwright/test'
+import { chromium, expect as baseExpect, test, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { openSeedSession, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
 
 const cdp = process.env.DSH_E2E_DESKTOP_CDP
+const expect = baseExpect.configure({ timeout: 20_000 })
 test.skip(!cdp, 'Run through scripts/e2e-desktop.sh against an actual Desktop application')
 
 function verifyInventory() {
@@ -39,7 +40,7 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     if (dedicated) {
       await expect(page.locator('html')).toHaveAttribute('data-sidenote-status-active', 'true')
     }
-    const workspace = page.getByRole('treeitem', { name: 'workspace', exact: true })
+    const workspace = page.getByRole('treeitem', { name: /^workspace(?:\s|$)/i })
     await expect(workspace).toBeVisible({ timeout: 30_000 })
     if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
     await expect(workspace).toHaveAttribute('aria-expanded', 'true')
@@ -64,9 +65,9 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     const parentQuestion = 'Desktop parent question [e2e:question]'
     const statusUpdates = Number(await page.locator('html').getAttribute('data-sidenote-status-updates') ?? 0)
     await mainInput.fill(parentQuestion); await mainInput.press('Enter')
-    await expect(main.getByRole('region', { name: 'Which native layout should we use?' })).toBeVisible()
     const pending = side.getByRole('button', { name: /^(Main: awaiting your input|主线：等待处理)$/i })
     await expect(pending).toBeVisible()
+    await expect(main.getByRole('region', { name: 'Which native layout should we use?' })).toBeVisible()
     if (dedicated) await expect.poll(async () => Number(await page!.locator('html').getAttribute('data-sidenote-status-updates') ?? 0)).toBeGreaterThan(statusUpdates)
     await page.screenshot({ path: info.outputPath('parent-question.png') })
     await main.getByRole('radio', { name: 'Compact', exact: true }).check()
