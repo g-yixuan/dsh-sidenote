@@ -177,20 +177,23 @@ describe('current and alpha native host windows', () => {
   })
 
   it.each([
-    ['success', 'success', true],
-    ['failure', 'success', false],
-    ['success', 'failure', false],
-    ['success', 'skipped', false],
-    ['success', 'cancelled', false],
-    ['skipped', 'skipped', false],
-  ])('summary gate: ci=%s hosts=%s passes=%s', (ci, host, passes) => {
+    ['success', 'success', 'success', true],
+    ['failure', 'success', 'success', false],
+    ['success', 'failure', 'success', false],
+    ['success', 'skipped', 'success', false],
+    ['success', 'cancelled', 'success', false],
+    ['skipped', 'skipped', 'skipped', false],
+    ['success', 'success', 'failure', false],
+    ['success', 'success', 'skipped', false],
+    ['success', 'success', 'cancelled', false],
+  ])('summary gate: ci=%s web=%s desktop=%s passes=%s', (ci, host, desktop, passes) => {
     const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
     const gate = workflow.split('  host-compatibility:\n')[1]?.split('\n  host-discovery:')[0] ?? ''
     expect(gate).toContain('if: always()')
-    expect(gate).toContain('needs: [ci, plugin-mount]')
+    expect(gate).toContain('needs: [ci, plugin-mount, desktop-mount]')
     const command = gate.match(/run: ([^\n]+)/)?.[1]
     expect(command).toBeTruthy()
-    const result = spawnSync('bash', ['-c', command!], { env: { ...process.env, CI_RESULT: String(ci), HOST_RESULT: String(host) } })
+    const result = spawnSync('bash', ['-c', command!], { env: { ...process.env, CI_RESULT: String(ci), HOST_RESULT: String(host), DESKTOP_RESULT: String(desktop) } })
     expect(result.status === 0).toBe(passes)
   })
 })

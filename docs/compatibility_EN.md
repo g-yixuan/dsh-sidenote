@@ -10,6 +10,8 @@ Installation eligibility and validation evidence are recorded separately. In `pa
 |---|---|---|---|
 | Current RC/release: 0.2.2 | 0.2.2-rc.1 | rc.1 | 0.2.2-rc.1 |
 
+The table describes the full Web validation window. Ordinary PRs additionally require key journeys on the official macOS arm64 Desktop 0.2.2-rc.3 and rc.5, plus a dedicated status-service scenario on rc.3; scheduled canaries cover new in-window releases from the official stable/nightly feeds. See [maintenance](maintaining_EN.md). Desktop smoke does not establish full Web verification or verification of Windows, Linux or community builds.
+
 The 0.2.2 range applies from plugin 0.8.3. Version 0.8.2 declares `>=0.2.1-rc.2 <0.2.2-0`, and published installations follow their Release and npm package. DSH 0.2.2 requires Node.js 24.9 or newer. Additional alpha series require validation before admission.
 
 | Retired host | Installation to retain |

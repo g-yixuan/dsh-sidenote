@@ -20,6 +20,10 @@
 
 每组 CI 保存 `test-results/host-inventory.json`、截图及失败日志。inventory 核对精确 CLI、实际激活的客户端 bundle 版本、宿主依赖版本与本次插件构建摘要；无法读取的组件记为未知，不用 CLI 或 devDependencies 补值。浏览器流程开始前拒绝旧构建，结束后再次核对。手工钉版验收时设置 `DSH_EXPECTED_VERSION`，脚本会拒绝实际版本不符或命令缺失，不自动换测 latest。
 
+Web 不能代替 Desktop 验收。每个 PR、主线推送及巡检额外在 macOS arm64 runner 运行官方签名的 Electron Desktop（固定 0.2.2-rc.3、rc.5）：使用独立 HOME、DSH_HOME 及 Electron profile，通过 Desktop 自带 CLI 安装本次 tarball。实际操作 `/side`、首次发送时替换子会话、主线提问/审批、完成通知，并核对持久日志与零 renderer 错误；使用本地受控模型，不需要 API Key。rc.3 另跑一个隔离场景，将真实状态源注册成独立 Cordis 服务，验证 Issue #116 的服务形态，不冒充社区 Linux 构建。版本、bundle 摘要、截图及错误保存在 `test-results/desktop/<version>/<scenario>/`，任何失败均阻断固定 `host-compatibility` 检查。定时及手动 canary 还读取官方 stable/nightly feed，追加窗口内新 Desktop 版本；窗口外版本只提示需准入。滚动宿主窗口时同步更新 `scripts/desktop-hosts.mjs` 的 Desktop 基线。该门槛只证明官方 macOS arm64，不等同于 Windows、Linux 或社区构建验收。本地复跑：`DSH_DESKTOP_VERSION=0.2.2-rc.3 pnpm test:desktop`；设置 `DSH_DESKTOP_SCENARIO=dedicated-status` 复跑独立服务场景。
+
+宿主可选服务可能晚于插件启动，且直接读取同名属性可能受 Cordis 注入门禁限制。需要注册或订阅的服务使用带生命周期的动态注入，并补服务迟到、撤销或重建时的契约回归；涉及窗口、会话切换和输入的改动还应落在真实宿主 journey 上。
+
 功能、修复、依赖和兼容规则 PR 运行全量宿主 journey。仅 `package.json` 的版本字段变化且基线已验证的 PR，以及实际文件树与已验证 PR 合并结果完全一致的 `main` 推送，可运行核心 smoke：引导就绪、真实 fork、继承历史、消息持久化与隔离、多轮回流、正文划选及角标恢复。所有模式仍运行架构、类型、构建、单测和每个边界宿主的真实打包安装、构建摘要核对及不兼容更新拒绝检查；固定门槛不因 smoke 而跳过。
 
 完整回归在每个宿主上按测试文件分成 4 片并行执行；smoke 保持 1 片。`node scripts/host-window.mjs --shards 4` 生成宿主与分片的完整矩阵。每片使用独立 runner、临时 DSH_HOME、工作区及服务进程，片内仍为单 worker，避免重启宿主等用例相互干扰。每个宿主的第 1 片额外执行不兼容更新拒绝检查；`host-compatibility` 仍要求所有片成功，失败、取消或跳过均不放行。每片分别保存带宿主版本和分片编号的报告与 inventory。

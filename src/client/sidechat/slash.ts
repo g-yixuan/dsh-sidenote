@@ -72,10 +72,14 @@ export function removeSideMenuItem(ctx: Context, sessionId: string, item: SideMe
 }
 
 export function registerSideCommand(ctx: Context): void {
-  let commandUi: CommandUiService | undefined
-  try { commandUi = ctx.get('commandUi') as CommandUiService | undefined }
-  catch { return }
-  if (!commandUi?.register) return
+  ctx.inject(['commandUi'], scope => {
+    const commandUi = scope.get('commandUi') as CommandUiService | undefined
+    if (!commandUi?.register) return
+    registerCommandUi(ctx, scope, commandUi)
+  })
+}
+
+function registerCommandUi(ctx: Context, scope: Pick<Context, 'effect'>, commandUi: CommandUiService): void {
   // The host picker has no secondary row action. Use its composer overlay slot
   // and action command contract to keep the menu scoped to the invoking session.
   let sequence = 0
@@ -101,12 +105,12 @@ export function registerSideCommand(ctx: Context): void {
       onClose: () => { if (request === opened) publish(undefined) },
     })
   }
-  ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
+  scope.effect(() => ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
     name: 'conversation.input.overlay', id: 'dsh-sidenote-side-menu', order: 1,
     inject: sessionId => ({ sessionId }),
-  }, Overlay))
+  }, Overlay)), 'dsh-sidenote: side command overlay')
   for (const name of ['side', '侧边']) {
-    ctx.effect(() => commandUi.register({
+    scope.effect(() => commandUi.register({
       name, description: () => t('cmdDesc'),
       available: session => canForkFrom(ctx, session.sessionId),
       ui: { kind: 'action', run: session => publish({ sessionId: session.sessionId, sequence: ++sequence }) },

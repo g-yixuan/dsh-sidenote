@@ -2,9 +2,9 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
-import { createHostApi, gotoPage, hostRpc } from './host'
 
 export async function registerSeedWorkspace(): Promise<void> {
+  const { createHostApi, hostRpc } = await import('./host')
   const workspace = process.env.DSH_E2E_WORKSPACE
   if (!workspace || !process.env.DSH_E2E_SEED_SESSION) throw new Error('Run via scripts/e2e-mount.sh with a seeded workspace')
   const api = await createHostApi()
@@ -59,6 +59,7 @@ export async function openSeedSession(page: Page, clickTimeout = 15_000): Promis
 }
 
 export async function prepareSeedPage(page: Page): Promise<void> {
+  const { gotoPage } = await import('./host')
   await gotoPage(page)
   await expect(page.locator('#root > *')).not.toHaveCount(0, { timeout: 90_000 })
   // The shell can paint before the welcome settings finish loading. Only an
@@ -172,9 +173,9 @@ export async function dragBetween(page: Page, first: Locator, firstText: string,
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain(lastText)
 }
 
-export async function selectModel(page: Page, view: Locator, name: string): Promise<void> {
+export async function selectModel(page: Page, view: Locator, name: string, force = false): Promise<void> {
   const button = view.getByRole('button', { name: /^(Select model|选择模型|请选择模型)/ })
-  if ((await button.getAttribute('aria-label'))?.includes(name)) return
+  if (!force && (await button.getAttribute('aria-label'))?.includes(name)) return
   await button.click()
   const choice = page.getByRole('menuitemradio', { name })
   const modelMenu = page.getByRole('menuitem', { name: /^(Model |模型)/ })

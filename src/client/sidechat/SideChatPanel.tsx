@@ -1,7 +1,7 @@
 /** Side-chat lifecycle and product extensions around the shared Conversation. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { SessionReference, TabComponentProps } from '../host/contracts.ts'
+import type { Context, SessionBinding, SessionReference, TabComponentProps } from '../host/contracts.ts'
 import { focusMainComposer, focusSideComposer } from '../host/dom.ts'
 import { activeNativeTabOf } from '../host/tabs.ts'
 import { loadForkBoundary, sessionStatusSource } from '../host/chat.ts'
@@ -33,7 +33,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   const meta = parseSideChatMeta(tab.meta)
   const childId = meta.childId
   const [forkError, setForkError] = useState<string | null>(null)
-  const [reference, setReference] = useState<SessionReference>()
+  const [retained, setRetained] = useState<{ ctx: Context; childId: string; reference: SessionReference; binding: SessionBinding }>()
   const forkStarted = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => { ensurePanelOpen(props.store) }, [props.store])
@@ -49,7 +49,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   useEffect(() => {
     if (childId === undefined) return
     const acquired = retainSession(ctx, childId)
-    setReference(acquired)
+    setRetained(acquired && { ctx, childId, reference: acquired, binding: acquired.binding })
     unarchiveSideSession(ctx, childId)
     let active = true
     void acquired?.ready.catch((error: unknown) => { if (active) setForkError(String(error)) })
@@ -170,7 +170,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   useSyncExternalStore(props.annotations.subscribe, props.annotations.getSnapshot)
   if (phase === 'fork-error') return <StateScreen title={t('forkErrorTitle')} detail={forkError ?? undefined} hint={t('forkErrorHint')} />
   if (phase === 'missing') return <StateScreen title={t('missingTitle')} detail={t('missingDetail')} hint={t('missingHint')} />
-  if (phase !== 'chat' || !reference || reference.binding.session !== session || !childId) return <StateScreen title={t('preparing')} />
+  if (phase !== 'chat' || !childId || retained?.ctx !== ctx || retained.childId !== childId || retained.binding.session !== session) return <StateScreen title={t('preparing')} />
   const side: SideConversation = { sessionId: childId, parentSessionId: meta.parentSessionId ?? scope.sessionId, title: tab.title, boundarySeq, reflow: props.reflow, history, loadImage, progress, loadContext, loadError: boundaryError, loadProgressImage: context.loadProgressImage, contextPending: context.contextPending }
   const replies = finalReplies(messages, boundarySeq, new Set(chat?.getCompletedReplySeqs?.() ?? []))
   const questions = pairQuestions(messages)
@@ -191,6 +191,6 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
       </span>
     </div>
     {saveError && <div className={css.errorRow} role="alert">{saveError}</div>}
-    <div className={css.nativeConversation} data-sidenote-transcript>{props.renderConversation(reference, side)}</div>
+    <div className={css.nativeConversation} data-sidenote-transcript>{props.renderConversation(retained.reference, side)}</div>
   </div>
 }
