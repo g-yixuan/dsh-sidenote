@@ -44,7 +44,7 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     await expect(workspace).toBeVisible({ timeout: 30_000 })
     if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
     await expect(workspace).toHaveAttribute('aria-expanded', 'true')
-    await openSeedSession(page)
+    await openSeedSession(page, { clickById: true })
     const parentId = process.env.DSH_E2E_SEED_SESSION!
     const main = page.locator(`[data-conversation-session="${parentId}"]`).first()
     const mainInput = main.locator('[data-composer-input]')

@@ -33,7 +33,7 @@ export async function dismissOnboarding(page: Page): Promise<void> {
   await expect(mask).toHaveCount(0, { timeout: 15_000 })
 }
 
-export async function openSeedSession(page: Page, clickTimeout = 15_000): Promise<void> {
+export async function openSeedSession(page: Page, { clickTimeout = 15_000, clickById = false } = {}): Promise<void> {
   const seed = process.env.DSH_E2E_SEED_SESSION
   if (!seed) throw new Error('Missing DSH_E2E_SEED_SESSION')
   const open = page.getByRole('button', { name: /^(Open sidebar|打开侧(?:边)?栏)$/ }).first()
@@ -51,7 +51,8 @@ export async function openSeedSession(page: Page, clickTimeout = 15_000): Promis
     await expect.poll(async () => await byId.count() > 0 || await overflow.count() > 0 && await overflow.first().textContent() !== label).toBe(true)
   }
   await expect(byId).toHaveCount(1)
-  await byId.click({ timeout: clickTimeout })
+  const target = clickById ? byId : byId.getByText('Side chat plugin review', { exact: true })
+  await target.click({ timeout: clickTimeout })
   const conversation = page.locator('[data-conversation-session]').first()
   await expect(conversation).toHaveAttribute('data-conversation-session', seed)
   const history = conversation.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'full history snapshot' }).first()
@@ -67,7 +68,7 @@ export async function prepareSeedPage(page: Page): Promise<void> {
   // onboarding dialog intercepts it, rather than waiting for an absent dialog.
   await expect(async () => {
     await dismissOnboarding(page)
-    await openSeedSession(page, 2_000)
+    await openSeedSession(page, { clickTimeout: 2_000 })
   }).toPass({ timeout: 90_000, intervals: [250] })
 }
 
