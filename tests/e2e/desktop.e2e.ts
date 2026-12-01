@@ -39,6 +39,10 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     if (dedicated) {
       await expect(page.locator('html')).toHaveAttribute('data-sidenote-status-active', 'true')
     }
+    const workspace = page.getByRole('treeitem', { name: 'workspace', exact: true })
+    await expect(workspace).toBeVisible({ timeout: 30_000 })
+    if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
+    await expect(workspace).toHaveAttribute('aria-expanded', 'true')
     await openSeedSession(page)
     const parentId = process.env.DSH_E2E_SEED_SESSION!
     const main = page.locator(`[data-conversation-session="${parentId}"]`).first()
@@ -61,7 +65,7 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     const statusUpdates = Number(await page.locator('html').getAttribute('data-sidenote-status-updates') ?? 0)
     await mainInput.fill(parentQuestion); await mainInput.press('Enter')
     await expect(main.getByRole('region', { name: 'Which native layout should we use?' })).toBeVisible()
-    const pending = side.getByRole('button', { name: /^(Main.*pending|Main.*waiting|主线：等待处理)$/i })
+    const pending = side.getByRole('button', { name: /^(Main: awaiting your input|主线：等待处理)$/i })
     await expect(pending).toBeVisible()
     if (dedicated) await expect.poll(async () => Number(await page!.locator('html').getAttribute('data-sidenote-status-updates') ?? 0)).toBeGreaterThan(statusUpdates)
     await page.screenshot({ path: info.outputPath('parent-question.png') })
