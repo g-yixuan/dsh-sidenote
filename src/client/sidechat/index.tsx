@@ -1,5 +1,6 @@
 /** Native side-chat registration and plugin-owned lifecycle extensions. */
 import type { Context } from '../host/contracts.ts'
+import { registerSessionStatusSource } from '../host/chat.ts'
 import { sideChatBridge } from '../bridge.ts'
 import type { ReflowStore } from '../reflow.ts'
 import type { AnnotationStore } from '../annotations/model.ts'
@@ -15,6 +16,7 @@ import { registerToastHost } from './toast.tsx'
 import { registerCompletionNotify } from './notify.ts'
 
 export function registerSideChat(ctx: Context, reflow: ReflowStore, annotations: AnnotationStore, preferences: SidenotePreferences): void {
+  registerSessionStatusSource(ctx)
   // Both admitted hosts share the native Conversation and sidebar registration.
   registerNativeConversation(ctx)
   registerNativeSideChatTab(ctx, reflow, annotations)

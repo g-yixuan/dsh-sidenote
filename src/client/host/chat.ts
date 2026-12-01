@@ -86,9 +86,54 @@ export async function loadForkBoundary(session: SessionFace | undefined): Promis
   }
 }
 
-/** Native root status includes approvals and questions, independently of running. */
-export function sessionStatusSource(ctx: Context): ObservableSnapshot<ReadonlyMap<string, { running?: boolean; pendingInteraction?: unknown }>> | undefined {
-  return (ctx.get('uiSession') as { sessionStatus?: ObservableSnapshot<ReadonlyMap<string, { running?: boolean; pendingInteraction?: unknown }>> } | undefined)?.sessionStatus
+type SessionStatusSnapshot = ReadonlyMap<string, { running?: boolean; pendingInteraction?: unknown }>
+type SessionStatusSource = ObservableSnapshot<SessionStatusSnapshot>
+const sessionStatusSources = new WeakMap<Context, SessionStatusSource>()
+const EMPTY_SESSION_STATUS: SessionStatusSnapshot = new Map()
+
+export function registerSessionStatusSource(ctx: Context): void {
+  const listeners = new Set<() => void>()
+  let legacy: SessionStatusSource | undefined
+  let dedicated: SessionStatusSource | undefined
+  let current: SessionStatusSource | undefined
+  let unsubscribe: (() => void) | undefined
+  const notify = () => { for (const listener of [...listeners]) listener() }
+  const refresh = () => {
+    const next = dedicated ?? legacy
+    if (next === current) return
+    unsubscribe?.()
+    current = next
+    unsubscribe = next?.subscribe(notify)
+    notify()
+  }
+  ctx.effect(() => {
+    sessionStatusSources.set(ctx, {
+      getSnapshot: () => current?.getSnapshot() ?? EMPTY_SESSION_STATUS,
+      subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    })
+    return () => {
+      sessionStatusSources.delete(ctx)
+      legacy = dedicated = current = undefined
+      unsubscribe?.()
+      unsubscribe = undefined
+      listeners.clear()
+    }
+  }, 'dsh-sidenote: session status')
+  ctx.inject(['uiSession'], injected => {
+    try { legacy = (injected.get('uiSession') as { sessionStatus?: SessionStatusSource } | undefined)?.sessionStatus }
+    catch { legacy = undefined }
+    refresh()
+    return () => { legacy = undefined; refresh() }
+  })
+  ctx.inject(['uiSession.sessionStatus'], injected => {
+    dedicated = injected.get('uiSession.sessionStatus') as SessionStatusSource | undefined
+    refresh()
+    return () => { dedicated = undefined; refresh() }
+  })
+}
+
+export function sessionStatusSource(ctx: Context): SessionStatusSource | undefined {
+  return sessionStatusSources.get(ctx)
 }
 
 /** Durable conversation content; local submission echoes are never part of this face. */
