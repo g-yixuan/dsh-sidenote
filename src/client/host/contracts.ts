@@ -531,6 +531,7 @@ export interface NativeTabFrameworkProps {
 /** Native right-sidebar controller. tabsIn/active describe layout membership,
  * including not-yet-mounted bodies; tab signals arrive through the body slot. */
 export interface SidebarRightService {
+  readonly mounted?: ObservableSnapshot<SessionId | undefined>
   openTab(kind: string, options?: { paneId?: string, replaceTab?: string, revealIfOpened?: boolean, params?: unknown }): void
   close(tabId: string): void
   isExpanded(): boolean

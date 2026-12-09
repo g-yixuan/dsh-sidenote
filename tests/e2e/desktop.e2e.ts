@@ -1,7 +1,7 @@
 import { chromium, expect as baseExpect, test, type Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { openSeedSession, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
+import { dragText, openSeedSession, openSideChat, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
 
 const cdp = process.env.DSH_E2E_DESKTOP_CDP
 const expect = baseExpect.configure({ timeout: 20_000 })
@@ -49,6 +49,22 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     const main = page.locator(`[data-conversation-session="${parentId}"]`).first()
     const mainInput = main.locator('[data-composer-input]')
     await selectModel(page, main, 'Controlled E2E', true)
+
+    // The two UI entry points must also work in the actual Desktop renderer.
+    await openSideChat(page)
+    const headerTab = page.getByRole('tab', { name: /^(Side|侧边)/ }).first()
+    await headerTab.hover()
+    await headerTab.getByRole('button', { name: /^(Close|关闭)$/ }).click()
+    await expect(sideChatOf(page)).toHaveCount(0)
+    await dragText(page, main.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'full history snapshot' }).first(), 'full history snapshot')
+    const overlay = page.locator('[data-dsh-sidenote]')
+    await overlay.getByText(/^(Ask in side chat|在侧边聊天中提问)$/).click()
+    await overlay.getByRole('textbox', { name: /^(Side chat note|侧边聊天注解)$/ }).fill('Desktop quoted question')
+    await overlay.getByRole('button', { name: /^(Confirm and ask|确认并提问)$/ }).click()
+    await expect(overlay.getByRole('textbox', { name: /^(Side chat note|侧边聊天注解)$/ })).toHaveCount(0)
+    const quoteChild = await sideChatOf(page).getAttribute('data-sidenote-chat-session')
+    expect(quoteChild).toBeTruthy()
+    await expect.poll(() => page!.evaluate(id => JSON.parse(localStorage.getItem('dsh-sidenote:annotations:v1:' + id) ?? '[]'), quoteChild)).toMatchObject([{ text: 'full history snapshot', note: 'Desktop quoted question', state: 'active' }])
 
     await mainInput.fill('/side')
     await page.getByRole('option', { name: /^side /i }).click()
