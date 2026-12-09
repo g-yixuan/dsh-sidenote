@@ -17,6 +17,7 @@ import { openOrFocusSideChat } from './open.ts'
 import type { SidenotePreferences } from '../preferences.ts'
 import { t } from '../locales.ts'
 import { useLocaleTick } from '../locale-tick.ts'
+import { showToast } from './toast.tsx'
 import css from './sidechat.module.css'
 
 function HeaderSideButton({ ctx, preferences }: { ctx: Context; preferences: SidenotePreferences }): ReactNode {
@@ -27,8 +28,7 @@ function HeaderSideButton({ ctx, preferences }: { ctx: Context; preferences: Sid
     (notify) => ctx.sessions.list.subscribe(notify),
     () => ctx.sessions.list.getSnapshot(),
   )
-  // 0.1.7 的 SessionListState 已无 current——双源（list.current / DOM
-  // data-conversation-session）。uSES 订阅保留以驱动会话切换后的重读。
+  // 会话列表变化驱动按钮刷新，当前会话以原生右栏状态为准。
   void listSnap
   const sessionId = currentSessionIdOf(ctx)
   if (!preference.showHeaderButton || sessionId === '' || !canForkFrom(ctx, sessionId)) return null
@@ -38,7 +38,9 @@ function HeaderSideButton({ ctx, preferences }: { ctx: Context; preferences: Sid
       type="button"
       className={css.headerSide}
       aria-label={t('headerSideTitle')}
-      onClick={() => { openOrFocusSideChat(ctx, sessionId) }}
+      onClick={() => {
+        if (!openOrFocusSideChat(ctx, sessionId)) showToast(t('openSideFailed'))
+      }}
     >
       <IconNewChatOutline16 size={13} />
       <span>{t('headerSide')}</span>

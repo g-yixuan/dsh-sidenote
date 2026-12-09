@@ -59,10 +59,24 @@ describe('source/target and storage failures', () => {
   })
 })
 
-describe('currentSessionIdOf（0.1.5 current / 0.1.7 DOM 双源）', () => {
+describe('currentSessionIdOf', () => {
   const ctxWithCurrent = (current: unknown): Context => ({
     sessions: { list: { getSnapshot: () => ({ current }) } },
   } as unknown as Context)
+
+  it('uses the native sidebar selection, including an explicitly absent session', () => {
+    let mounted: string | undefined = 's-main'
+    const ctx = {
+      ...ctxWithCurrent('s-stale'),
+      get: (name: string) => name === 'sidebarRight' ? {
+        openTab() {},
+        mounted: { getSnapshot: () => mounted },
+      } : undefined,
+    } as unknown as Context
+    expect(currentSessionIdOf(ctx)).toBe('s-main')
+    mounted = undefined
+    expect(currentSessionIdOf(ctx)).toBe('')
+  })
 
   it('0.1.5 的列表 current 优先', () => {
     expect(currentSessionIdOf(ctxWithCurrent('s-main'))).toBe('s-main')
