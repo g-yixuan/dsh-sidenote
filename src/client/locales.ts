@@ -267,6 +267,10 @@ export const en = {
   promoteBusy: 'Wait for the reply and queued messages to finish before saving',
   promoteDraftBusy: 'Send or clear the draft, attachments and annotations before saving',
   promoteDone: 'Saved as a regular session',
+  copySessionId: 'Copy session ID',
+  copySessionIdPending: 'Send the first message before copying the session ID',
+  copySessionIdDone: 'Session ID copied',
+  copySessionIdFailed: 'Failed to copy session ID. Please retry',
 
   // 工具卡叶子块 labels（0.1.2 起必填——host/labels.ts）
   readWindow: '{shown} of {total} lines',
@@ -533,6 +537,10 @@ export const zh: Record<CopyKey, string> = {
   promoteBusy: '请等待回复及待发消息处理完成后再保存',
   promoteDraftBusy: '发送或清除草稿、附件和注释后再保存',
   promoteDone: '已保存为正式会话',
+  copySessionId: '复制会话 ID',
+  copySessionIdPending: '首次发送消息后即可复制会话 ID',
+  copySessionIdDone: '会话 ID 已复制',
+  copySessionIdFailed: '复制失败，请重试',
 
   readWindow: '{shown}/{total} 行',
   searchPathsSummary: '{shown}/{total} 个路径',

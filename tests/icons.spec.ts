@@ -19,10 +19,10 @@ describe('resolveIcon', () => {
     expect(resolveIcon({}, 'Modern', 'Legacy')).toBeTypeOf('function')
   })
 
-  it('23 个映射均命中 0.1.5 primitives 的同名旧导出', () => {
+  it('24 个映射均命中 0.1.5 primitives 的同名旧导出', () => {
     const mapped = Object.entries(icons).filter(([name]) => name.startsWith('Icon'))
     const legacy = primitives as unknown as Readonly<Record<string, unknown>>
-    expect(mapped).toHaveLength(23)
+    expect(mapped).toHaveLength(24)
     for (const [name, component] of mapped) expect(component).toBe(legacy[name])
   })
 })

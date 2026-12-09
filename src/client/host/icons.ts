@@ -25,6 +25,7 @@ const icon = (modernName: string, legacyName: string): IconComponent => resolveI
 // Keep the local legacy-shaped names so call sites only change their import source.
 export const IconNewChatOutline16 = icon('IconNewChatOutlineRegular', 'IconNewChatOutline16')
 export const IconCheckOutline16 = icon('IconCheckOutlineRegular', 'IconCheckOutline16')
+export const IconCopyOutline16 = icon('IconCopyOutlineRegular', 'IconCopyOutline16')
 export const IconListPenOutline16 = icon('IconListPenOutlineRegular', 'IconListPenOutline16')
 export const IconEditOutline16 = icon('IconEditOutlineRegular', 'IconEditOutline16')
 export const IconTrashOutline16 = icon('IconTrashOutlineRegular', 'IconTrashOutline16')

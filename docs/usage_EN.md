@@ -94,6 +94,8 @@ Reflows, quotes, annotations, body text, and attachments are submitted as one na
 
 When saving completes, the source side-chat tab closes and the saved copy opens. If you switched to another main conversation while saving, only the source tab closes; the current conversation stays open, and the saved copy is available in the session list.
 
+To reference a side chat from another conversation, click the **Copy session ID** icon in its top toolbar. In the target composer, type `@`, paste the ID, select the native session reference candidate, then add your question and send. Copy is available once the host accepts the first message, including while a reply is running. After closing the side chat, you can still reference its saved context using the ID.
+
 The saved session keeps the same layout: collapsible inherited context first, followed by its own side-chat messages. Reloads retain the original first-send cut instead of exposing raw protocol text or folding the side conversation into its inherited history. Opening another side chat from the saved session establishes a new inherited range. If the saved session is compacted again before another side chat is opened, the latest committed summary takes precedence over snapshots embedded in older messages. Recovery uses the marker position indexed by the host and does not automatically load all history for ordinary native forks.
 
 ![A side-chat finding ready to accompany the main-thread draft](assets/workflow-en.jpg)
