@@ -62,6 +62,8 @@ for (const reopen of [false, true]) test(`cache handoff retries a rejected first
   await main.locator('[data-composer-input]').press('Enter')
   await expect.poll(() => userMessagesOf(mainId).includes(before) && sessionEventsOf(mainId).at(-1)?.type === 'turn/end').toBe(true)
   const question = `Retry the complete side question exactly once: ${before}`
+  const copy = side.getByRole('button', { name: /^(Copy session ID|复制会话 ID)$/ })
+  await expect(copy).toBeDisabled()
   await page.route('**/api/session/prompt', route => route.abort('failed'))
   try {
     await side.locator('[data-composer-input]').fill(question)
@@ -69,6 +71,7 @@ for (const reopen of [false, true]) test(`cache handoff retries a rejected first
     await expect(side).not.toHaveAttribute('data-sidenote-chat-session', original)
     await expect(side.getByRole('alert')).toBeVisible()
     await expect(side.locator('[data-composer-input]')).toHaveText(question)
+    await expect(copy).toBeDisabled()
   } finally { await page.unroute('**/api/session/prompt') }
   const rejected = (await side.getAttribute('data-sidenote-chat-session'))!
   expect(userMessagesOf(rejected).some(text => text.endsWith(question))).toBe(false)

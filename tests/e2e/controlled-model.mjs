@@ -72,6 +72,10 @@ export function apply(ctx) {
       let reply = 'Controlled E2E reply. This complete assistant response supports quote selection.\n\nSecond paragraph preserves the full selected text.'
       if (text.includes('[e2e:body-selection]')) {
         reply = 'POST-CONTROLLED'
+      } else if (text.endsWith('[e2e:side-session-reference]')) {
+        const reference = options.messages.findLast(message => message.source?.kind === 'session-reference')
+        const marker = reference?.content.filter(block => block.type === 'text').map(block => block.text).join('\n').match(/SIDE-ID-[a-f0-9-]{36}/)?.[0]
+        reply = marker ? `Referenced side chat: ${marker}.` : 'The native session reference is missing.'
       } else if (text.endsWith('[e2e:mixed-references]')) {
         const received = ['document', 'annotation', 'reflow'].every(type => text.includes('<reference type="' + type + '"'))
           && text.includes('source="paper.pdf" page-start="1" page-end="1"')

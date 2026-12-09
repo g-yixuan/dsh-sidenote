@@ -1,9 +1,10 @@
 /** Side-chat lifecycle and product extensions around the shared Conversation. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context, SessionBinding, SessionReference, TabComponentProps } from '../host/contracts.ts'
 import { focusMainComposer, focusSideComposer } from '../host/dom.ts'
 import { activeNativeTabOf } from '../host/tabs.ts'
+import { IconCopyOutline16 } from '../host/icons.ts'
 import { loadForkBoundary, sessionStatusSource } from '../host/chat.ts'
 import { useMainContext } from './useMainContext.ts'
 import { useComposer } from './composer.ts'
@@ -187,6 +188,12 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
         </span></Tooltip>
         <Tooltip label={t(running || composer.pending ? 'promoteBusy' : hasDraft ? 'promoteDraftBusy' : 'promoteTitle')} side="bottom"><span className={css.tooltipAnchor}>
           <button type="button" className={css.nativeAction} disabled={running || composer.pending || hasDraft || saving} onClick={() => { void promote() }}>{t('promote')}</button>
+        </span></Tooltip>
+        {/* The first send can replace the child with a newer native fork. */}
+        <Tooltip label={t(context.contextPending ? 'copySessionIdPending' : 'copySessionId')} side="bottom"><span className={css.tooltipAnchor}>
+          <button type="button" className={`${css.nativeAction} ${css.nativeIconAction}`} aria-label={t('copySessionId')} disabled={context.contextPending} onClick={async () => {
+            showToast(t(await writeClipboard(childId) ? 'copySessionIdDone' : 'copySessionIdFailed'))
+          }}><IconCopyOutline16 size={16} /></button>
         </span></Tooltip>
       </span>
     </div>

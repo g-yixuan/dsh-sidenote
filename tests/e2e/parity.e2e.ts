@@ -279,6 +279,8 @@ test('appearance: native typography, dark theme and Chinese controls remain alig
     await expect(body).toHaveAttribute('data-ds-dark-theme', '')
     await expect(body).toHaveCSS('background-color', 'rgb(21, 21, 23)')
     await expect(side.getByRole('button', { name: '保存为正式会话', exact: true })).toBeVisible()
+    await expect(side.getByRole('button', { name: '复制会话 ID', exact: true })).toBeVisible()
+    await expect(side.getByRole('button', { name: '复制会话 ID', exact: true }).locator('svg')).toBeVisible()
     await compare()
     expect(await side.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     await page.screenshot({ path: 'test-results/native-dark-chinese.png' })
@@ -292,6 +294,7 @@ test('appearance: native typography, dark theme and Chinese controls remain alig
     await expect(body).not.toHaveAttribute('data-ds-dark-theme', '')
     await expect(body).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     await expect(side.getByRole('button', { name: 'Save as session', exact: true })).toBeVisible()
+    await expect(side.getByRole('button', { name: 'Copy session ID', exact: true })).toBeVisible()
     // Reload must read the saved host preferences; the optimistic UI alone
     // cannot prove that the next test will start in English and light mode.
     await page.reload()

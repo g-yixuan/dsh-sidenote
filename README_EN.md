@@ -55,6 +55,8 @@ For example, select the suggestion to show “No notes found” and ask for read
 
 Click the **Bring back to main conversation** icon on the right of a side reply’s action row to bring back both **the question and its answer**. They appear above the main composer and travel with your next message. You can also send back the whole conversation or save a side chat as a regular session.
 
+Copy the session ID from the side-chat toolbar to reference that side chat with native `@` mentions in other conversations.
+
 ## See it in action
 
 **Select a passage → explore it with context → bring the answer back.**

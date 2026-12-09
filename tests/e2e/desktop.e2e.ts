@@ -1,4 +1,5 @@
 import { chromium, expect as baseExpect, test, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { openSeedSession, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
@@ -60,6 +61,8 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     expect(original).not.toBe(parentId)
     await expect(side.locator('[data-composer-input]')).toBeVisible()
     await expect(side.getByRole('button', { name: /^(Main.*idle|主线：空闲)$/i })).toBeVisible()
+    const copy = side.getByRole('button', { name: /^(Copy session ID|复制会话 ID)$/ })
+    await expect(copy).toBeDisabled()
     await selectModel(page, side, 'Controlled E2E', true)
 
     const parentQuestion = 'Desktop parent question [e2e:question]'
@@ -87,6 +90,10 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     await expect.poll(() => userMessagesOf(child).filter(text => text.endsWith(question)).length).toBe(1)
     await expect.poll(() => sessionEventsOf(child).at(-1)?.data.reason?.kind).toBe('completed')
     expect(userMessagesOf(parentId).some(text => text.includes(question))).toBe(false)
+    await copy.click()
+    await expect(page.getByText(/^(Session ID copied|会话 ID 已复制)$/)).toBeVisible()
+    await expect.poll(() => execFileSync('pbpaste', { encoding: 'utf8' })).toBe(child)
+    await page.screenshot({ path: info.outputPath('side-copy-id.png') })
 
     await mainInput.fill('Desktop parent approval [e2e:approval]'); await mainInput.press('Enter')
     const allow = main.getByRole('button', { name: /^(Allow once|Allow this time|允许一次|仅本次允许)$/i })
