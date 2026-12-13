@@ -10,7 +10,7 @@
  * value import: cross-plugin collaboration goes through cordis services,
  * never value imports (type-only imports are erased and never reach the gate).
  * CSS Modules compile to hashed class maps and inject <style data-plugin>
- * tags at factory execution.
+ * tags at factory execution. The RC candidate alone admits the generated sidechat RPC schema.
  *
  * Registry channel (dsh.plugin.json + client-registry.js) is deferred until
  * the plugin is published to a registry.
@@ -71,16 +71,17 @@ function browserSourcePath(source: string, sourcemapPath: string): string {
 }
 
 /** One client bundle build for the profile channel (bundle id = package name). */
-function clientBundle(pluginId: string, entryFile: string): UserConfig {
+function clientBundle(pluginId: string, native = false): UserConfig {
+  const shared = native ? [...CLIENT_EXTERNALS, 'zod'] : CLIENT_EXTERNALS
   return {
-    entry: { client: 'src/client/index.tsx' },
-    outDir: 'lib',
+    entry: { client: native ? 'src/client/host/native.ts' : 'src/client/index.tsx' },
+    outDir: native ? 'lib/native/lib' : 'lib',
     format: 'cjs',
     platform: 'browser',
     dts: false,
     sourcemap: true,
     clean: false,
-    external: [...CLIENT_EXTERNALS],
+    external: shared,
     define: {
       __SIDENOTE_VERSION__: JSON.stringify(packageVersion),
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
@@ -92,10 +93,10 @@ function clientBundle(pluginId: string, entryFile: string): UserConfig {
         conditionNames: ['browser', 'import', 'require', 'default'],
       },
     },
-    noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id) ? undefined : true),
-    plugins: [purityGatePlugin(), makeCssPlugin(pluginId)],
+    noExternal: (id: string) => (shared.includes(id) ? undefined : true),
+    plugins: [purityGatePlugin(native), makeCssPlugin(pluginId)],
     outputOptions: {
-      entryFileNames: entryFile,
+      entryFileNames: 'client.js',
       sourcemapPathTransform: browserSourcePath,
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(pluginId)}, factory: (require) => {`,
       footer: `return module.exports; } });`,
@@ -108,10 +109,13 @@ function clientBundle(pluginId: string, entryFile: string): UserConfig {
 type BuildPlugin = NonNullable<UserConfig['plugins']>
 
 /** The client-bundle purity gate. */
-function purityGatePlugin(): BuildPlugin {
+function purityGatePlugin(native: boolean): BuildPlugin {
   return {
     name: 'dsh-client-bundle-purity',
-    resolveId(source: string) {
+    resolveId(source: string, importer?: string) {
+      // Only the generated sidechat RPC schema and its schema factory. Never the UI.
+      if (native && source === '@deepseek-ai/dsh-client-ui-sidechat/remote' && importer?.replaceAll('\\', '/').endsWith('/src/client/host/native.ts')) return null
+      if (native && source === '@deepseek-ai/dsh-typert-protocol/remote-info' && importer?.replaceAll('\\', '/').endsWith('/dsh-client-ui-sidechat/lib/typert.remote-client.js')) return null
       if (NODE_BUILTINS.has(source)) {
         throw new Error(
           `client bundle purity: Node builtin "${source}" cannot run in the browser module table — `
@@ -168,16 +172,18 @@ function makeCssPlugin(pluginId: string): BuildPlugin {
   }
 }
 
-export default [
-  {
-    entry: { index: 'src/index.ts' },
-    outDir: 'lib',
+function hostBundle(native: boolean): UserConfig {
+  return {
+    entry: { index: native ? 'src/native.ts' : 'src/index.ts' },
+    outDir: native ? 'lib/native/lib' : 'lib',
     format: ['esm'],
     platform: 'node',
     target: 'es2024',
+    external: native ? [/^@deepseek-ai\/dsh-client-ui-sidechat(?:\/|$)/] : [],
     fixedExtension: false,
     dts: false,
     clean: false,
-  },
-  clientBundle('dsh-sidenote', 'client.js'),
-] satisfies UserConfig[]
+  }
+}
+
+export default [false, true].flatMap(native => [hostBundle(native), clientBundle('dsh-sidenote', native)])

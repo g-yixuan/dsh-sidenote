@@ -11,6 +11,7 @@
  */
 import type { Context, SidebarTab } from '../host/contracts.ts'
 import type { ChatMessage } from '../chat/transcript.ts'
+import { documentSourceLabel } from '../annotations/document.ts'
 import { splitProtocolPrefix, splitSnapshotPrefix } from '../annotations/format.ts'
 import { t } from '../locales.ts'
 
@@ -154,7 +155,7 @@ export function collectSideTabs(state: unknown): SidebarTab[] {
 export function canForkFrom(ctx: Context, sessionId: string): boolean {
   try {
     const summary = ctx.sessions.list.getSnapshot().byId?.[sessionId]
-    return summary?.blank !== true
+    return summary?.blank !== true && summary?.origin !== 'side' && summary?.origin !== 'subagent'
   } catch {
     return true
   }
@@ -194,23 +195,29 @@ export function appendDraftText(draft: string, text: string): string {
 
 // ── 会话快照 → 消息流折叠 ────────────────────────────────────────────────────
 
-/**
- * 回流「问答成对」的数据源：为每条 assistant 消息配对它在回答的用户提问。
- * 顺序扫描消息流，记录最近一条用户消息的可见文本（剥掉注释/回流协议前缀——
- * fork 历史里的主会话消息可能携带），其后每条非流式 assistant 消息都配对到它；
- * 中间的 tool/notice 节点不打断配对。此前没有用户提问（如 fork 历史结尾
- * 恰是 assistant）则不配对，回流块退化为只有 answer。
- * 返回 Map：assistant 消息 key → 提问全文。
- */
-export function pairQuestions(messages: readonly ChatMessage[]): ReadonlyMap<string, string> {
+// Keep the current turn's source text and notes. Earlier reflows and the
+// inherited history snapshot are already known to the main conversation.
+function questionOf(text: string): string | undefined {
+  const body = splitSnapshotPrefix(text)?.rest ?? text
+  const proto = splitProtocolPrefix(body)
+  const visible = body.slice(proto?.length ?? 0).trim()
+  if (!proto || !body.startsWith('<sidenote-context')) return visible || undefined
+  const excerpt = (quote: string) => quote.split('\n').map(line => '> ' + line).join('\n')
+  return [
+    ...(proto.documents ?? []).map(({ document, quote }) => documentSourceLabel(document) + '\n' + excerpt(quote)),
+    ...proto.annotations.map(({ quote, note }) => [excerpt(quote), note].filter(Boolean).join('\n')),
+    visible,
+  ].filter(Boolean).join('\n\n') || undefined
+}
+
+/** Never attach the last inherited question to a child-local answer. */
+export function pairQuestions(messages: readonly ChatMessage[], boundary?: number): ReadonlyMap<string, string> {
   const pairs = new Map<string, string>()
   let pending: string | undefined
   for (const message of messages) {
+    if (boundary !== undefined && (message.seq ?? -1) <= boundary) continue
     if (message.role === 'user') {
-      const body = splitSnapshotPrefix(message.text)?.rest ?? message.text
-      const proto = splitProtocolPrefix(body)
-      const visible = (proto === null ? body : body.slice(proto.length)).trim()
-      pending = visible === '' ? undefined : visible
+      pending = questionOf(message.text)
     } else if (message.role === 'assistant' && message.streaming !== true && pending !== undefined) {
       pairs.set(message.key, pending)
     }

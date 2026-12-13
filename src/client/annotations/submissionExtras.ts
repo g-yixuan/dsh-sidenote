@@ -17,5 +17,5 @@ export interface SubmissionContext {
   text: string
   images?: ContextImages
   signal?: AbortSignal
-  target?: { sessionId: string; input: SessionInput; activate(): void; dispose(): void | Promise<void> }
+  target?: { sessionId: string; input: SessionInput; activate(): void; onAccepted?(): void; dispose(): void | Promise<void> }
 }

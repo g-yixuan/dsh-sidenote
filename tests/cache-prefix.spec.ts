@@ -121,3 +121,13 @@ it('waits for a newly retained chat projection before reading its completed turn
   expect(source.getCompletedReplySeqs!()).toEqual([])
   expect(source.getLastTurnEnd!()).toBeUndefined()
 })
+
+it('只允许紧跟继承标记、明确因 fork 结束的收尾事件参与首问刷新', () => {
+  const seed = event(5, 'session/end-seed', { inherited: true })
+  const end = event(8, 'turn/end', { reason: { kind: 'forked' } })
+  const closers = [seed, event(6, 'tool/result'), event(7, 'step/end')]
+  expect(canRefreshContext(session([...closers, end, event(9, 'session/title')]), 4)).toBe(true)
+  expect(canRefreshContext(session([...closers, event(8, 'turn/end', { reason: { kind: 'completed' } })]), 4)).toBe(false)
+  expect(canRefreshContext(session([seed, event(6, 'user/message'), end]), 4)).toBe(false)
+  expect(canRefreshContext(session([...closers, end, event(9, 'tool/result')]), 4)).toBe(false)
+})

@@ -24,3 +24,7 @@ minimumReleaseAgeExclude:
   - bidi-js
   - '@deepseek-ai/cosmokit@1.9.0'
   - '@deepseek-ai/schemastery@3.19.0'
+  - '@deepseek-ai/dsh-brand@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-util-values@0.3.0-rc.1'

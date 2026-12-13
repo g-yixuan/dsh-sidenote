@@ -5,7 +5,8 @@ import type { Context, SessionBinding, SessionReference, TabComponentProps } fro
 import { focusMainComposer, focusSideComposer } from '../host/dom.ts'
 import { activeNativeTabOf } from '../host/tabs.ts'
 import { IconCopyOutline16 } from '../host/icons.ts'
-import { loadForkBoundary, sessionStatusSource } from '../host/chat.ts'
+import { transcriptOf } from '../chat/transcript.ts'
+import { contextEventSource, loadForkBoundary, loadInheritedContext, sessionStatusSource } from '../host/chat.ts'
 import { useMainContext } from './useMainContext.ts'
 import { useComposer } from './composer.ts'
 import { canTransferDraft, resolveInput } from '../host/input.ts'
@@ -158,6 +159,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   const parentSnapshot = useSyncExternalStore(useCallback(notify => parent?.subscribe(notify) ?? NOOP_UNSUBSCRIBE, [parent]), () => parent?.getSnapshot() ?? null)
   const status = sessionStatusSource(ctx)
   const parentPending = useSyncExternalStore(useCallback(notify => status?.subscribe(notify) ?? NOOP_UNSUBSCRIBE, [status]), () => status?.getSnapshot().get(meta.parentSessionId ?? scope.sessionId)?.pendingInteraction != null)
+  const [loadingReplies, setLoadingReplies] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string>()
   const promote = async (): Promise<void> => {
@@ -174,8 +176,29 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   if (phase !== 'chat' || !childId || retained?.ctx !== ctx || retained.childId !== childId || retained.binding.session !== session) return <StateScreen title={t('preparing')} />
   const side: SideConversation = { sessionId: childId, parentSessionId: meta.parentSessionId ?? scope.sessionId, title: tab.title, boundarySeq, reflow: props.reflow, history, loadImage, progress, loadContext, loadError: boundaryError, loadProgressImage: context.loadProgressImage, contextPending: context.contextPending }
   const replies = finalReplies(messages, boundarySeq, new Set(chat?.getCompletedReplySeqs?.() ?? []))
-  const questions = pairQuestions(messages)
-  const allAdded = replies.length > 0 && replies.every(reply => isReplyAdded(side, reply, questions.get(reply.key)))
+  const questions = pairQuestions(messages, boundarySeq)
+  const windowState = contextEventSource(session)?.getSnapshot()
+  const paged = windowState?.hasMore && (windowState.entries[0]?.event.seq ?? Infinity) > (boundarySeq ?? -1) + 1
+  const allAdded = !paged && replies.length > 0 && replies.every(reply => isReplyAdded(side, reply, questions.get(reply.key)))
+  const bringAll = async () => {
+    if (loadingReplies || boundarySeq === undefined) return
+    if (!paged) {
+      for (const reply of replies) addReply(side, reply, questions.get(reply.key))
+      return
+    }
+    setLoadingReplies(true)
+    try {
+      await loadInheritedContext(session, boundarySeq)
+      if (props.signal?.aborted || metaRef.current.childId !== childId || session?.getSnapshot().running
+        || ctx.sessions.binding(childId)?.session !== session) return
+      const full = transcriptOf(chat?.getLegacy() ?? null)
+      const pairs = pairQuestions(full, boundarySeq)
+      for (const reply of finalReplies(full, boundarySeq, new Set(chat?.getCompletedReplySeqs?.() ?? []))) {
+        addReply(side, reply, pairs.get(reply.key))
+      }
+    } catch { showToast(t('reflowLoadFailed')) }
+    finally { setLoadingReplies(false) }
+  }
   const running = snapshot?.running === true
   const hasDraft = composer.hasDraft || props.annotations.countActive(childId) > 0
   return <div ref={rootRef} className={css.root} data-sidenote-chat-session={childId} data-sidenote-view-title={tab.title} data-sidenote-context-pending={side.contextPending || undefined}>
@@ -184,7 +207,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
       <span className={css.nativeToolbarActions}>
         {/* Disabled buttons need a hover anchor to keep their explanation visible. */}
         <Tooltip label={t(boundarySeq === undefined ? 'reflowPending' : 'reflowAllTitle')} side="bottom"><span className={css.tooltipAnchor}>
-          <button type="button" className={css.nativeAction} disabled={running || replies.length === 0 || allAdded} aria-pressed={allAdded} onClick={() => { for (const reply of replies) addReply(side, reply, questions.get(reply.key)) }}>{t(allAdded ? 'reflowAllDone' : 'reflowAll')}</button>
+          <button type="button" className={css.nativeAction} disabled={running || loadingReplies || (!paged && replies.length === 0) || allAdded} aria-pressed={allAdded} onClick={() => { void bringAll() }}>{t(allAdded ? 'reflowAllDone' : 'reflowAll')}</button>
         </span></Tooltip>
         <Tooltip label={t(running || composer.pending ? 'promoteBusy' : hasDraft ? 'promoteDraftBusy' : 'promoteTitle')} side="bottom"><span className={css.tooltipAnchor}>
           <button type="button" className={css.nativeAction} disabled={running || composer.pending || hasDraft || saving} onClick={() => { void promote() }}>{t('promote')}</button>

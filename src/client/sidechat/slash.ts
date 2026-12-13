@@ -5,7 +5,8 @@ import { currentSessionIdOf } from '../host/currentSession.ts'
 import { canForkFrom, collectSideTabs, parseSideChatMeta } from './model.ts'
 import { betterSidebarOf, directNativeLeg, focusNativeTab, sideChatOpening } from './native.ts'
 import { createSideChat, reopenSideChat, sideChatTabsOf } from './open.ts'
-import { dropClosedSideChat, listClosedSideChats } from './recentClosed.ts'
+import { sidechatOf } from '../host/sidechat.ts'
+import { dropClosedSideChat, listClosedSideChats, type ClosedSideEntry } from './recentClosed.ts'
 import { formatClosedAt, sideChatTitleOf } from './identity.ts'
 import { t } from '../locales.ts'
 import { SideChatMenu, type SideMenuItem } from './SideChatMenu.tsx'
@@ -18,6 +19,23 @@ interface CommandUiService {
     available(session: CommandSession): boolean
     readonly ui: { readonly kind: 'action'; run(session: CommandSession): void }
   }): () => void
+}
+
+function historyOf(ctx: Context, sessionId: string): readonly ClosedSideEntry[] {
+  if (!sidechatOf(ctx)) return listClosedSideChats(sessionId)
+  const list = ctx.sessions.list.getSnapshot()
+  const archived = new Set(ctx.workspaces.list?.getSnapshot().archivedSessionIds)
+  const projected: ClosedSideEntry[] = []
+  for (const childId of list.projectionsBySession?.[sessionId]?.values.sideConversations ?? []) {
+    const row = list.byId?.[childId]
+    if (!row || row.origin !== 'side' || row.parentId !== sessionId) continue
+    const title = row.displayTitle || t('headerSide')
+    projected.push({ childId, parentSessionId: sessionId, title, topic: title, closedAt: row.updatedAt ?? 0 })
+  }
+  return listClosedSideChats(sessionId, projected).filter(entry => {
+    const row = list.byId?.[entry.childId]
+    return !archived.has(entry.childId) && (row?.origin !== 'side' || row.parentId === sessionId)
+  })
 }
 
 export function sideMenuItems(ctx: Context, sessionId: string): SideMenuItem[] {
@@ -40,7 +58,7 @@ export function sideMenuItems(ctx: Context, sessionId: string): SideMenuItem[] {
       }
     }
   }
-  for (const entry of listClosedSideChats(sessionId)) {
+  for (const entry of historyOf(ctx, sessionId)) {
     if (openChildren.has(entry.childId)) continue
     const title = entry.topic ?? entry.title
     items.push({ kind: 'reopen', id: entry.childId, title, label: t('cmdReopen', { title }), detail: formatClosedAt(entry.closedAt) })
@@ -59,7 +77,7 @@ export function selectSideMenuItem(ctx: Context, sessionId: string, item: SideMe
     sidebar.activateTab(item.id, { sessionId })
     return true
   }
-  const entry = listClosedSideChats(sessionId).find(e => e.childId === item.id)
+  const entry = historyOf(ctx, sessionId).find(e => e.childId === item.id)
   if (!entry) return false
   if (!reopenSideChat(ctx, sessionId, item.id, { topic: entry.topic, savedMeta: entry.savedMeta })) return false
   dropClosedSideChat(sessionId, item.id)
@@ -68,7 +86,7 @@ export function selectSideMenuItem(ctx: Context, sessionId: string, item: SideMe
 
 export function removeSideMenuItem(ctx: Context, sessionId: string, item: SideMenuItem): boolean {
   if (currentSessionIdOf(ctx) !== sessionId || item.kind !== 'reopen' || !sideMenuItems(ctx, sessionId).some(row => row.kind === 'reopen' && row.id === item.id)) return false
-  return dropClosedSideChat(sessionId, item.id)
+  return dropClosedSideChat(sessionId, item.id, !!sidechatOf(ctx))
 }
 
 export function registerSideCommand(ctx: Context): void {

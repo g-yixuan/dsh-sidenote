@@ -1,9 +1,10 @@
+import { sidechatOf } from './sidechat.ts'
 import type { Context, ConversationSnapshot, ObservableSnapshot, SessionBinding, SessionFace, SessionReference, UiConversationLike } from './contracts.ts'
 
 export interface ContextEvent {
   type: string
   seq: number
-  data: { inherited?: boolean; turn?: number | null; commandId?: string; sourceCommandId?: string; source?: { kind?: string }; content?: readonly { type: string; text?: string }[]; message?: { content: readonly { type: string; text?: string }[] }; summary?: readonly { type: string; text?: string }[]; shadowedSeqs?: readonly number[] }
+  data: { inherited?: boolean; reason?: { kind?: string }; turn?: number | null; commandId?: string; sourceCommandId?: string; source?: { kind?: string }; content?: readonly { type: string; text?: string }[]; message?: { content: readonly { type: string; text?: string }[] }; summary?: readonly { type: string; text?: string }[]; shadowedSeqs?: readonly number[] }
   surfaceOp?: 'append' | { op: 'replace'; startSeq: number; endSeq: number }
 }
 export interface ContextEventWindow { entries: readonly { event: ContextEvent }[]; hasMore?: boolean }
@@ -201,5 +202,5 @@ export function chatSourceOf(ctx: Context, binding: SessionBinding | undefined):
 
 /** Retain the exact target generation on hosts that expose session ownership. */
 export function retainSession(ctx: Context, sessionId: string, signal?: AbortSignal): SessionReference | undefined {
-  return ctx.sessions.retain?.(sessionId, { source: 'dsh-sidenote', ...(signal === undefined ? {} : { signal }) })
+  return ctx.sessions.retain?.(sessionId, { source: 'dsh-sidenote', ...(sidechatOf(ctx) ? { facets: { conversation: true } } : {}), ...(signal === undefined ? {} : { signal }) })
 }

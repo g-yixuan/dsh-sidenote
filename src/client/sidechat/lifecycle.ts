@@ -13,6 +13,7 @@ import { currentSessionIdOf } from '../host/currentSession.ts'
 import { betterSidebarOf, directNativeLeg, rootContext } from './native.ts'
 import { readSideChatMeta, writeSideChatMeta } from './metaStore.ts'
 import { sideChatTitleOf } from './identity.ts'
+import { archiveUnused, forkSidechat, sidechatOf } from '../host/sidechat.ts'
 import { sessionVisibilityOf } from '../host/sessionVisibility.ts'
 import { openSession } from '../host/navigation.ts'
 import { resolveInput, inputAttachmentIds } from '../host/input.ts'
@@ -87,12 +88,15 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
   // plugin root context, so host calls go through the root context (see native.ts).
   const owner = rootContext(ctx)
 
-  let forked: string
+  let forked: string | undefined
   let snapshotOnly = false
-  const visibility = sessionVisibilityOf(owner)
-  const finishVisibility = visibility.begin(owner.sessions.list.getSnapshot())
+  const service = sidechatOf(owner)
+  const visibility = service ? undefined : sessionVisibilityOf(owner)
+  const finishVisibility = visibility?.begin(owner.sessions.list.getSnapshot())
   try {
-    if (!busy) {
+    if (service) {
+      forked = await forkSidechat(service, parentSessionId, t('headerSide'))
+    } else if (!busy) {
       forked = await ctx.sessions.fork({ sessionId: parentSessionId })
     } else {
       try {
@@ -104,7 +108,7 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
       }
     }
     // Register identity before releasing provisional new rows, including create fallback.
-    visibility.hide(forked)
+    visibility?.hide(forked)
     // The host's default cut also includes standalone compactions after turn/end.
     // Read the resulting child marker; neither parent message seqs nor a cached
     // turn/end can establish this boundary without a race.
@@ -114,12 +118,18 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
       const binding = reference?.binding ?? ctx.sessions.binding(forked)
       await openSessionWindow(binding?.session)
       boundarySeq = inheritedBoundarySource(binding?.session)?.getSnapshot()
-      if (binding && !snapshotOnly) await clearForkQueue(binding)
+      if (!service && binding && !snapshotOnly) await clearForkQueue(binding)
     } finally { reference?.release() }
+  } catch (error) {
+    if (service && forked) await archiveUnused(service, forked)
+    throw error
   } finally {
-    finishVisibility()
+    finishVisibility?.()
   }
-  if (signal?.aborted) return forked
+  if (signal?.aborted) {
+    if (service) await archiveUnused(service, forked)
+    return forked
+  }
   // meta 先行：fork resolve 后立即登记 childId（会话切换导致组件卸载时
   // updateTab 找不到 tab 也只是 no-op——否则 Tab 永远停在 forking 且下次
   // 挂载重复 fork 出孤儿会话）。
@@ -131,6 +141,8 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
     forkedMidTurn: true,
     ...(snapshotOnly ? { snapshotOnly: true } : {}),
   }))
+  // The official controller handles queue isolation, title, model and visibility.
+  if (service) return forked
   // 归档隐藏出会话列表——但 0.1.7 起 ArchivedSessionGate 把「已归档」当作
   // 拒跑模型步的硬闸门（agent/pre-step reject → turn/end blocked，实测侧边
   // 消息 200 后 30ms 内被 block）。判据：workspace 面有 unarchiveSession
@@ -243,7 +255,7 @@ export function ensurePanelOpen(store: unknown): void {
  * 旧宿主无此 API 时 no-op。
  */
 export function unarchiveSideSession(ctx: Context, sessionId: string | undefined): void {
-  if (sessionId === undefined) return
+  if (sessionId === undefined || sidechatOf(ctx)) return
   const unarchive = ctx.workspaces.unarchiveSession
   if (typeof unarchive !== 'function') return
   void unarchive.call(ctx.workspaces, sessionId).catch(() => {

@@ -12,7 +12,7 @@ function verifyInventory() {
   const inventory = JSON.parse(readFileSync(process.env.DSH_E2E_DESKTOP_INVENTORY!, 'utf8'))
   const plugin = inventory.runtimePackages['dsh-sidenote']
   expect(plugin.version).toBe(JSON.parse(readFileSync('package.json', 'utf8')).version)
-  expect(plugin.clientSha256).toBe(createHash('sha256').update(readFileSync('lib/client.js')).digest('hex'))
+  expect(plugin.clientSha256).toBe(createHash('sha256').update(readFileSync(process.env.DSH_E2E_NATIVE ? 'lib/native/lib/client.js' : 'lib/client.js')).digest('hex'))
   expect(inventory.runtimePackages['@deepseek-ai/dsh-client-ui-conversation']?.version).toBeTruthy()
 }
 
@@ -43,8 +43,10 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     }
     const workspace = page.getByRole('treeitem', { name: /^workspace(?:\s|$)/i })
     await expect(workspace).toBeVisible({ timeout: 30_000 })
-    if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
-    await expect(workspace).toHaveAttribute('aria-expanded', 'true')
+    await expect(async () => {
+      if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
+      await expect(workspace).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
     await openSeedSession(page, { clickById: true })
     const parentId = process.env.DSH_E2E_SEED_SESSION!
     const main = page.locator(`[data-conversation-session="${parentId}"]`).first()

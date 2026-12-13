@@ -130,6 +130,8 @@ export async function submitControlledInput(ctx: Context, store: AnnotationStore
       for (const item of reflows) reflow.remove(item.id)
       extras?.onSubmitText(draft.draft)
       extras?.onAccepted()
+      if (handedOff && originalInput.state.getSnapshot().draft === '' && canTransferDraft(originalInput)
+        && !store.countActive(originalId) && !reflow.list(originalId).length) prefix?.target?.onAccepted?.()
     }
     return accepted
   } catch (error) {

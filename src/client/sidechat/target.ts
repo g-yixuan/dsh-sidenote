@@ -13,7 +13,7 @@ function targetTabId(ctx: Context, parentId: string): string | undefined {
 export function captureSideChatTarget(ctx: Context, parentId: string) {
   const tabId = targetTabId(ctx, parentId)
   const choice: TargetChoice = { tabId, childId: tabId ? liveSideChat(tabId, parentId)?.readStatus().childId : undefined }
-  return { title: sideChatTargetTitle(ctx, parentId), resolve: (signal: AbortSignal) => ensureSideChatTarget(ctx, parentId, signal, choice) }
+  return { childId: choice.childId, title: sideChatTargetTitle(ctx, parentId), resolve: (signal: AbortSignal) => ensureSideChatTarget(ctx, parentId, signal, choice) }
 }
 
 /** Resolve only the captured tab, even if another tab becomes active while editing. */

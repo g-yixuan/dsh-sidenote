@@ -26,6 +26,21 @@
 
 窗口外不再在当前主线保留独立聊天界面，不跑每个 PR 的旧宿主矩阵，也不回补新功能或常规修复。历史 npm 包与 Release 保留；重大问题单独决定补丁范围，不为每个宿主建立长期维护分支。
 
+## 原生侧聊候选包
+
+开发分支另行生成仅用于 DSH `0.3.0-rc.1` 的私有测试包。使用宿主要求的 Node.js `^24.22.3 || >=26.13.1`。常规 `pnpm pack` 和已发布版本的兼容窗口保持不变。候选包不启用官方侧聊界面，Sidenote 在加载期间临时接管其入口，内部依赖同版控制器。宿主处理侧聊身份、继承、主线索引和空分支归档。Sidenote 负责菜单、批注、上下文与回流，没有共存开关。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm pack:native
+DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:native
+DSH_E2E_SIDECHAT_ORDER=last DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:native
+```
+
+`pnpm pack:native` 输出在 `lib/native/`，沿用源码版本号，不能用于发布。测试命令在临时环境真实安装两个包，默认先装官方，`last` 表示后装官方。测试会重启临时宿主、卸载并重新安装 Sidenote。请保留隔离目录默认值。需要使用 Edge 时设置 `DSH_E2E_BROWSER_CHANNEL=msedge`。
+
+使用过的新侧聊通过来源会话的索引找回。浏览器内手动移除仅隐藏该条本地记录。旧浏览器记录仍可读取，旧普通分叉无法自动补齐其他设备的历史索引。卸载后，原先启用的官方客户端可以从来源会话重开已登记的侧聊，部分历史消息可能直接显示 Sidenote 的 XML。默认只读提示不会隔离共享工作区。官方模块和加载接口处于实验阶段，后续版本需要重新验收。
+
 ## 旧用户如何停留
 
 在 DSH 0.2.1 上固定最后兼容版：

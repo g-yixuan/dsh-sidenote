@@ -55,6 +55,8 @@ For example, select the suggestion to show “No notes found” and ask for read
 
 Click the **Bring back to main conversation** icon on the right of a side reply’s action row to bring back both **the question and its answer**. They appear above the main composer and travel with your next message. You can also send back the whole conversation or save a side chat as a regular session.
 
+In the current source build, single and full reflows include each question’s selected text, notes and document excerpts, even when the message has no other text. The question omits the main conversation progress snapshot and earlier reflows.
+
 Copy the session ID from the side-chat toolbar to reference that side chat with native `@` mentions in other conversations.
 
 ## See it in action
@@ -89,6 +91,8 @@ If the side chat closes during first-send preparation or the session handoff can
 
 Select excerpts from official sidebar previews of Markdown, plain text/code, selectable-text PDFs, and Word/PowerPoint files. They accumulate as **Document quotes** in the main conversation and travel with the next message, retaining file sources and PDF page numbers without markers in the document. Browser pages and scanned documents are not supported yet.
 
+With a side chat open, the document selection toolbar also shows its destination title. Choose it to add the excerpt to that side chat while keeping the current draft. Reselect the excerpt if the destination changes. Workspace files retain their relative paths. Absolute paths outside the workspace are reduced to the file name.
+
 Document quotes, chat annotations, and side-chat reflows share one reference block in the same message, preserving full content and distinguishing file sources, the main conversation, and side discussions. PDF/Office page numbers refer to the official preview; older messages remain readable.
 
 See the [user guide](docs/usage_EN.md) for controls, recovery behavior, and selection boundaries.
@@ -100,6 +104,8 @@ The rolling window covers **the current RC/release series, with one optional adm
 [Report a problem or suggest an improvement](https://github.com/g-yixuan/dsh-sidenote/issues/new/choose), including your DSH and plugin versions, reproduction steps, or a screenshot.
 
 ## Help shape Sidenote
+
+Developers can [test the DSH 0.3.0-rc.1 candidate](docs/compatibility_EN.md#native-side-chat-candidate) in an isolated profile. The published support window is unchanged.
 
 Feedback, reproductions, documentation, and code contributions are welcome in English or Chinese. See the [contributing guide](CONTRIBUTING_EN.md) for the development setup, commands, and required checks.
 

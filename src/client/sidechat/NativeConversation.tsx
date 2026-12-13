@@ -78,7 +78,7 @@ function ReplyAction({ side, messages, seq }: { side: SideConversation; messages
   useSyncExternalStore(side.reflow.subscribe, side.reflow.getSnapshot)
   const reply = finalReplies(messages, side.boundarySeq).find(message => message.seq === seq)
   if (!reply) return null
-  const question = pairQuestions(messages).get(reply.key)
+  const question = pairQuestions(messages, side.boundarySeq).get(reply.key)
   const added = isReplyAdded(side, reply, question)
   const label = t(added ? 'reflowDone' : 'reflowToMain')
   return <Tooltip label={label} side="top"><button type="button" className={css.reflowAction} aria-label={label} aria-pressed={added} disabled={added} onClick={() => { addReply(side, reply, question) }}>

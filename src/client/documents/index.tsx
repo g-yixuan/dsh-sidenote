@@ -1,6 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Context } from '../host/contracts.ts'
+import { sideChatBridge } from '../bridge.ts'
+import { excerptSource } from '../host/documents.ts'
 import { currentSessionIdOf } from '../host/currentSession.ts'
 import { quoteClipOf } from '../host/dom.ts'
 import { probeInput } from '../host/input.ts'
@@ -16,6 +18,10 @@ import css from '../annotations/selection.module.css'
 function DocumentSelectionToolbar({ ctx, store }: { ctx: Context; store: AnnotationStore }) {
   useLocaleTick()
   const [selection, setSelection] = useState<DocumentSelection | null>(null)
+  // Pin the existing destination to this selection, including while switching tabs.
+  const target = useMemo(() => selection && sideChatBridge.current?.captureTarget(selection.sessionId), [selection])
+  const transfer = useRef<AbortController>()
+  useEffect(() => () => transfer.current?.abort(), [])
   const [notice, setNotice] = useState('')
   const diagnostics = hostDiagnostics(ctx)
   const capabilities = useSyncExternalStore(diagnostics.subscribe, diagnostics.getSnapshot)
@@ -49,18 +55,40 @@ function DocumentSelectionToolbar({ ctx, store }: { ctx: Context; store: Annotat
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 1600); return () => clearTimeout(timer) }, [notice])
   const available = selection && probeInput(ctx, selection.sessionId).state === 'available'
     && capabilities.capabilities.some(capability => capability.id === 'dock' && capability.state === 'available')
-  const add = () => {
+  const add = async (side = false) => {
+    if (transfer.current) return
     // Re-read after the click: navigation, session changes and PDF rerenders end an old selection.
     const current = captureDocumentSelection(currentSessionIdOf(ctx))
     if (!selection || !current || current.sessionId !== selection.sessionId || current.body !== selection.body
       || current.address !== selection.address || current.text !== selection.text || !available) { setSelection(null); return }
-    store.add({ sessionId: current.sessionId, text: current.text, document: current.source })
-    window.getSelection()?.removeAllRanges()
-    setSelection(null); setNotice(t('documentAdded'))
+    const document = excerptSource(current.source, ctx.sessions.list.getSnapshot().byId?.[current.source.sessionId]?.cwd)
+    if (!side) {
+      store.add({ sessionId: current.sessionId, text: current.text, document })
+      window.getSelection()?.removeAllRanges()
+      setSelection(null); setNotice(t('documentAdded'))
+      return
+    }
+    if (!target?.childId) return
+    const controller = new AbortController()
+    transfer.current = controller
+    try {
+      const destination = await target.resolve(controller.signal)
+      if (controller.signal.aborted) return
+      if (currentSessionIdOf(ctx) !== current.sessionId || !destination.isOpen() || destination.childId !== target.childId) {
+        setNotice(t('documentTargetLost')); return
+      }
+      store.add({ sessionId: destination.childId, text: current.text, document })
+      setSelection(null)
+      setNotice(t('documentSideAdded', { title: destination.title }))
+    } catch {
+      if (!controller.signal.aborted) setNotice(t('documentTargetLost'))
+    } finally { transfer.current = undefined }
   }
   return <>{selection && <SelectionToolbarFrame range={selection.range} view={selection.view} clip={() => quoteClipOf(selection.body, selection.view)}>
     <button type="button" className={css.toolbarButton} disabled={!available} title={!available ? t('documentWaiting') : undefined}
-      onMouseDown={event => event.preventDefault()} onClick={add}>{t('documentAdd')}</button>
+      onMouseDown={event => event.preventDefault()} onClick={() => { void add() }}>{t('documentAdd')}</button>
+    {target?.childId && target.title && <button type="button" className={css.toolbarButton} disabled={!available}
+      onMouseDown={event => event.preventDefault()} onClick={() => { void add(true) }}>{t('documentSideAdd', { title: target.title })}</button>}
     {!available && <span className={css.toolbarStatus} role="status">{t('documentWaiting')}</span>}
   </SelectionToolbarFrame>}{notice && <span className={css.selectionNotice} role="status">{notice}</span>}</>
 }

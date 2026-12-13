@@ -26,6 +26,21 @@ The 0.2.2 range applies from plugin 0.8.3. Version 0.8.2 declares `>=0.2.1-rc.2 
 
 Outside the window, the current branch carries no separate chat interface or per-PR historical-host matrix and does not backport features or routine fixes. Historical npm packages and Releases remain available. Critical patches are scoped separately; no long-lived branch per host is needed.
 
+## Native side chat candidate
+
+The development branch produces a private test package for DSH `0.3.0-rc.1` only. Use a Node.js version supported by that host (`^24.22.3 || >=26.13.1`). The regular `pnpm pack` and published support window stay unchanged. While active, Sidenote temporarily takes over the official side chat entry points. It loads the matching host controller for session identity, inheritance, indexing and archiving unused branches. Menus, annotations, context and reflows stay in Sidenote. There is no coexistence setting.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm pack:native
+DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:native
+DSH_E2E_SIDECHAT_ORDER=last DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:native
+```
+
+The package in `lib/native/` reuses the source version for local testing only. Never publish it. The test runs real installs, restarts, removal and reinstallation in a temporary profile. Leave the isolation directory at its default. The official bundle installs first by default and second with `last`. Set `DSH_E2E_BROWSER_CHANNEL=msedge` to use Edge.
+
+The source session indexes new side chats after use. Removing a recovery item hides it locally. Old browser records remain readable, but earlier regular forks cannot be indexed retroactively on another device. When Sidenote is removed, an official client that was previously enabled can reopen indexed conversations. It may show Sidenote XML in earlier messages. The default read-only instructions do not isolate the shared workspace. The controller and loader interfaces are experimental and require fresh validation on each new host version.
+
 ## Keeping an older host compatible
 
 On DSH 0.2.1, pin its last compatible plugin:
