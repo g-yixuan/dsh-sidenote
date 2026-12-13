@@ -41,7 +41,7 @@ export async function openSeedSession(page: Page, { clickTimeout = 15_000, click
   const byId = page.locator(`[role="treeitem"][data-row-key="session:${seed}"]`)
   // A fresh browser can start with the seed workspace collapsed after the
   // preceding test opened a blank session. Expand only that workspace.
-  if (process.env.DSH_E2E_NATIVE) {
+  if (process.env.DSH_E2E_NATIVE && await byId.count() === 0) {
     const workspace = page.getByRole('treeitem', { name: /^workspace(?:\s|$)/i })
     await expect(workspace).toBeVisible({ timeout: 15_000 })
     if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click({ timeout: clickTimeout })
