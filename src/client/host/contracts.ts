@@ -138,6 +138,7 @@ export interface SessionListSnapshot {
 
 export interface ForkOptions {
   sessionId: SessionId
+  origin?: 'side'
   atSeq?: number
   increaseTitle?: boolean
 }

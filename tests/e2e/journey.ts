@@ -39,6 +39,14 @@ export async function openSeedSession(page: Page, { clickTimeout = 15_000, click
   const open = page.getByRole('button', { name: /^(Open sidebar|打开侧(?:边)?栏)$/ }).first()
   if (await open.isVisible()) await open.click({ timeout: clickTimeout })
   const byId = page.locator(`[role="treeitem"][data-row-key="session:${seed}"]`)
+  // A fresh browser can start with the seed workspace collapsed after the
+  // preceding test opened a blank session. Expand only that workspace.
+  if (process.env.DSH_E2E_NATIVE) {
+    const workspace = page.getByRole('treeitem', { name: /^workspace(?:\s|$)/i })
+    await expect(workspace).toBeVisible({ timeout: 15_000 })
+    if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click({ timeout: clickTimeout })
+    await expect(workspace).toHaveAttribute('aria-expanded', 'true', { timeout: clickTimeout })
+  }
   // Both maintained hosts expose stable row identities. Native pagination
   // controls can disappear while the list updates; wait for the target or an
   // expansion control instead of falling back to identically titled children.

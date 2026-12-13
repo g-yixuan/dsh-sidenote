@@ -25,6 +25,32 @@ export function unfinishedCompactionCut(session: SessionFace | undefined): numbe
   return (command?.seq ?? last.seq) - 1
 }
 
+// The specialized RPC cannot request a cut before an unfinished /compact.
+// The official controller still indexes any used origin=side child. Use the
+// precise-cut API only when we can rule out inherited task state. Otherwise
+// let the transaction settle and use the controller's task cleanup.
+export async function sidechatCut(session: SessionFace | undefined, signal?: AbortSignal): Promise<number | undefined> {
+  const cut = unfinishedCompactionCut(session)
+  const source = contextEventSource(session)
+  if (cut === undefined || !source) return undefined
+  const window = source.getSnapshot()
+  if (!window.hasMore && !window.entries.some(({ event }) => event.seq <= cut
+    && ['todo/write', 'plan/mode', 'goal/change'].includes(event.type))) return cut
+  await new Promise<void>((resolve, reject) => {
+    const done = () => {
+      off()
+      signal?.removeEventListener('abort', abort)
+    }
+    const abort = () => { done(); reject(new DOMException('side chat fork aborted', 'AbortError')) }
+    const off = source.subscribe(() => {
+      if (unfinishedCompactionCut(session) === undefined) { done(); resolve() }
+    })
+    if (signal?.aborted) abort()
+    else signal?.addEventListener('abort', abort, { once: true })
+  })
+  return undefined
+}
+
 /** Restore also appends end-seed, but only inherited=true records a fork cut.
  * A saved copy resolves the cut before its original first-send snapshot. */
 export function inheritedBoundaryOf(entries: readonly { event: { type: string; seq: number; data?: { inherited?: boolean } } }[], beforeSeq = Infinity): number | undefined {

@@ -25,7 +25,7 @@ export { openSession } from '../host/navigation.ts'
 import { readModelSelection, writeModelSelection } from '../host/models.ts'
 export { projectedModelSelection, remoteSessionFace, readModelSelection, writeModelSelection, readModelName, listModels, switchModel } from '../host/models.ts'
 
-import { chatSourceOf, inheritedBoundarySource, retainSession, unfinishedCompactionCut } from '../host/chat.ts'
+import { chatSourceOf, inheritedBoundarySource, retainSession, sidechatCut, unfinishedCompactionCut } from '../host/chat.ts'
 export { chatSourceOf, retainSession } from '../host/chat.ts'
 
 /** 主线运行或等待交互时，首条侧聊消息补充 fork 切点之后的进展。 */
@@ -81,7 +81,10 @@ async function createSideSession(ctx: Context, parentSessionId: string): Promise
  */
 export async function forkAndRegister(ctx: Context, parentSessionId: string, tabId: string, signal?: AbortSignal): Promise<string> {
   if (signal?.aborted === true) throw new DOMException('side chat fork aborted', 'AbortError')
-  const compactionCut = unfinishedCompactionCut(ctx.sessions.binding(parentSessionId)?.session)
+  const service = sidechatOf(ctx)
+  const parent = ctx.sessions.binding(parentSessionId)?.session
+  const compactionCut = service ? await sidechatCut(parent, signal) : unfinishedCompactionCut(parent)
+  if (signal?.aborted) throw new DOMException('side chat fork aborted', 'AbortError')
   const busy = sessionBusyOf(ctx, parentSessionId) || compactionCut !== undefined
   let boundarySeq: number | undefined
   // The slot-provided context a panel receives has a narrower inject list than the
@@ -90,12 +93,14 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
 
   let forked: string | undefined
   let snapshotOnly = false
-  const service = sidechatOf(owner)
+  const controllerFork = compactionCut === undefined ? service : undefined
   const visibility = service ? undefined : sessionVisibilityOf(owner)
   const finishVisibility = visibility?.begin(owner.sessions.list.getSnapshot())
   try {
-    if (service) {
-      forked = await forkSidechat(service, parentSessionId, t('headerSide'))
+    if (controllerFork) {
+      forked = await forkSidechat(controllerFork, parentSessionId, t('headerSide'))
+    } else if (service) {
+      forked = await ctx.sessions.fork({ sessionId: parentSessionId, atSeq: compactionCut, origin: 'side' })
     } else if (!busy) {
       forked = await ctx.sessions.fork({ sessionId: parentSessionId })
     } else {
@@ -118,7 +123,9 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
       const binding = reference?.binding ?? ctx.sessions.binding(forked)
       await openSessionWindow(binding?.session)
       boundarySeq = inheritedBoundarySource(binding?.session)?.getSnapshot()
-      if (!service && binding && !snapshotOnly) await clearForkQueue(binding)
+      if (service && (unfinishedCompactionCut(binding?.session) !== undefined
+        || (!controllerFork && boundarySeq !== compactionCut))) throw new Error('主线压缩边界已变化，请重新打开侧聊')
+      if (!controllerFork && binding && !snapshotOnly) await clearForkQueue(binding)
     } finally { reference?.release() }
   } catch (error) {
     if (service && forked) await archiveUnused(service, forked)
@@ -142,12 +149,12 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
     ...(snapshotOnly ? { snapshotOnly: true } : {}),
   }))
   // The official controller handles queue isolation, title, model and visibility.
-  if (service) return forked
+  if (controllerFork) return forked
   // 归档隐藏出会话列表——但 0.1.7 起 ArchivedSessionGate 把「已归档」当作
   // 拒跑模型步的硬闸门（agent/pre-step reject → turn/end blocked，实测侧边
   // 消息 200 后 30ms 内被 block）。判据：workspace 面有 unarchiveSession
   // （0.1.7 才新增）。有闸门的宿主由列表投影隐藏，不改变归档状态。
-  if (typeof owner.workspaces.unarchiveSession !== 'function') {
+  if (!service && typeof owner.workspaces.unarchiveSession !== 'function') {
     // 归档失败时仍有列表投影；投影缺席则保留可见，不阻断面板。
     try {
       await owner.workspaces.archiveSession(forked)

@@ -122,6 +122,12 @@ test('multiple lifecycle: Alt-S follows focus between split side composers and t
 
 test('side history: retains more than five, searches, confirms removal and reopens the original child', async ({ page }) => {
   await prepareSeedPage(page)
+  // A fresh browser still sees siblings indexed by previous tests on the same source.
+  if (process.env.DSH_E2E_NATIVE) {
+    const original = await mainOf(page).getAttribute('data-conversation-session')
+    await page.getByRole('button', { name: /^(Branch into a new conversation|在新对话中分支)$/ }).first().click()
+    await expect(mainOf(page)).not.toHaveAttribute('data-conversation-session', original!)
+  }
   const children: string[] = []
   const names = ['History algebra', 'History biology', 'History chemistry', 'History design', 'History engine', 'History frames', 'History graph', 'History horizon', 'History interval', 'History junction']
   for (const topic of names) {

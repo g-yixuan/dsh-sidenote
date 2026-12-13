@@ -39,6 +39,8 @@ DSH_E2E_SIDECHAT_ORDER=last DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.
 
 The package in `lib/native/` reuses the source version for local testing only. Never publish it. The test runs real installs, restarts, removal and reinstallation in a temporary profile. Leave the isolation directory at its default. The official bundle installs first by default and second with `last`. Set `DSH_E2E_BROWSER_CHANNEL=msedge` to use Edge.
 
+During a standalone `/compact`, the candidate can branch immediately before the command when the loaded history rules out inherited task state. The official service still indexes the side conversation. If the history is partial or contains task state, creation waits for compaction to finish.
+
 The source session indexes new side chats after use. Removing a recovery item hides it locally. Old browser records remain readable, but earlier regular forks cannot be indexed retroactively on another device. When Sidenote is removed, an official client that was previously enabled can reopen indexed conversations. It may show Sidenote XML in earlier messages. The default read-only instructions do not isolate the shared workspace. The controller and loader interfaces are experimental and require fresh validation on each new host version.
 
 ## Keeping an older host compatible
