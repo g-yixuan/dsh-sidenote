@@ -37,7 +37,7 @@ dsh plugin --profile web add dsh-sidenote
 
 Open DSH Web and click **Side** in the session header, or select a passage in a reply. You can also open a side chat with `/side` and switch focus between main and side inputs with `Alt+S`.
 
-The main branch maintains **DSH 0.2.2 (from rc.1)** using the native conversation interface. Version 0.2.2-rc.1 is verified, and later RCs and the unsuffixed release in that series may be installed, with verification recorded against exact versions. DSH 0.2.2 requires Node.js 24.9 or newer. This range applies from plugin 0.8.3. Version 0.8.2 supports the 0.2.1 series. DSH 0.2.1 users pin `dsh-sidenote@0.8.2`, 0.2.0-rc.2 pins `dsh-sidenote@0.7.6`, and earlier hosts retain their last compatible package. See the [compatibility policy](docs/compatibility_EN.md).
+Install on **DSH 0.3.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Full Web validation targets 0.3.0-rc.1. Version 0.3.0-alpha.1 passed basic checks. Pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](docs/compatibility_EN.md).
 
 ## One task. Room to explore.
 
@@ -54,6 +54,8 @@ For example, select the suggestion to show “No notes found” and ask for read
 ### Bring useful answers back
 
 Click the **Bring back to main conversation** icon on the right of a side reply’s action row to bring back both **the question and its answer**. They appear above the main composer and travel with your next message. You can also send back the whole conversation or save a side chat as a regular session.
+
+Single and full reflows include each question’s selected text, notes and document excerpts, even when the message has no other text. The question omits the main conversation progress snapshot and earlier reflows.
 
 Copy the session ID from the side-chat toolbar to reference that side chat with native `@` mentions in other conversations.
 
@@ -89,13 +91,17 @@ If the side chat closes during first-send preparation or the session handoff can
 
 Select excerpts from official sidebar previews of Markdown, plain text/code, selectable-text PDFs, and Word/PowerPoint files. They accumulate as **Document quotes** in the main conversation and travel with the next message, retaining file sources and PDF page numbers without markers in the document. Browser pages and scanned documents are not supported yet.
 
+With a side chat open, the document selection toolbar also shows its destination title. Choose it to add the excerpt to that side chat while keeping the current draft. Reselect the excerpt if the destination changes. Workspace files retain their relative paths. Absolute paths outside the workspace are reduced to the file name.
+
 Document quotes, chat annotations, and side-chat reflows share one reference block in the same message, preserving full content and distinguishing file sources, the main conversation, and side discussions. PDF/Office page numbers refer to the official preview; older messages remain readable.
 
 See the [user guide](docs/usage_EN.md) for controls, recovery behavior, and selection boundaries.
 
 ## Compatibility and help
 
-The rolling window covers **the current RC/release series, with one optional admitted alpha series**, sharing native Conversation. Full validation admits an alpha series while maintenance continues for the current RC series. PRs test each series' minimum and latest verified hosts. Daily discovery tracks latest / next / alpha and new in-window hosts, with weekly regression across all in-window versions. When the current series rolls forward, retired hosts retain their last compatible plugin. See the [compatibility and maintenance policy](docs/compatibility_EN.md); published installations follow their Release declarations.
+Installation and verification are tracked separately. CI checks both ends of the verified range and probes new hosts regularly. See the [compatibility policy](docs/compatibility_EN.md).
+
+Sidenote keeps its selection, side chat and reflow controls. It loads the official side chat service and takes over the matching UI while active. Disabling Sidenote restores any previously enabled official side chat UI and preserves the profile settings.
 
 [Report a problem or suggest an improvement](https://github.com/g-yixuan/dsh-sidenote/issues/new/choose), including your DSH and plugin versions, reproduction steps, or a screenshot.
 

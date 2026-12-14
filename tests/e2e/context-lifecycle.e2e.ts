@@ -39,7 +39,10 @@ for (const real of [false, true]) test(`${real ? 'official Flash' : 'native'} ze
   try {
     await expect(side.locator('[data-composer-input]')).toBeVisible()
     let child = (await side.getAttribute('data-sidenote-chat-session'))!
-    expect(sessionEventsOf(child).some(event => event.type === 'session/end-seed')).toBe(false)
+    const events = sessionEventsOf(child)
+    expect(events[0]).toMatchObject({ origin: 'side', parentSession: mainId })
+    expect(events.some(event => event.type === 'session/end-seed' && event.data.inherited)).toBe(true)
+    expect(userMessagesOf(child).join('\n')).toContain(marker)
     expect(sessionEventsOf(mainId).some(event => event.type === 'turn/end')).toBe(false)
     const toggle = side.locator('[data-sidenote-main-context] > button')
     if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()

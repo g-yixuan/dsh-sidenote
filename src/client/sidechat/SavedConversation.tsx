@@ -29,6 +29,7 @@ export function HistoryView({ Original, props, side }: { Original: ComponentType
   const isInherited = (entry: Entry): boolean => {
     if (entry.kind === 'node') {
       const node = nodes.get(entry.key)
+      if (node?.kind === 'inherited-history') return true
       // A footer is anchored after turn/end, beyond the last legacy message.
       // Classify it by its owning turn, including stopped or failed turns.
       const seq = node?.kind === 'turn-tail' ? node.location?.turn?.start?.seq ?? node.anchorSeq : node?.anchorSeq

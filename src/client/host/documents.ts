@@ -7,7 +7,17 @@ const BODIES: Readonly<Record<string, string>> = {
   code: '[data-code-preview] [data-code-block-content]', pdf: '[data-pdf-preview]', office: '[data-pdf-preview]',
 }
 
-/** Pinned 0.2.2 preview DOM and workspace-path URI grammar; no third-party renderers. */
+/** 0.3 can encode an absolute file path. Keep the source relative to the
+ * owning session, and avoid leaking a home directory for external files. */
+export function excerptSource(source: DocumentSource, cwd?: string): DocumentSource {
+  if (!/^(?:[A-Za-z]:)?[\\/]/.test(source.path)) return source
+  const path = source.path.replace(/[\\/]+/g, '/')
+  const root = cwd?.replace(/[\\/]+/g, '/').replace(/\/$/, '')
+  const relative = root !== undefined && path.startsWith(root + '/') ? path.slice(root.length + 1) : undefined
+  return { ...source, path: relative || path.split('/').at(-1)! }
+}
+
+/** DSH workspace-path URI grammar and built-in preview renderers only. */
 export function documentRegionOf(range: Range, currentSessionId: string) {
   const start = elementOf(range.startContainer), end = elementOf(range.endContainer)
   const preview = start?.closest<HTMLElement>('[data-document-preview][data-textpreview-url]')

@@ -60,8 +60,9 @@ function encodeStored(key: string, entry: ClosedSideEntry | null): string {
 
 /** A single key per child prevents closing/removing one chat from overwriting another
  * window's history. Legacy arrays remain readable; a null entry masks a removed v1 record. */
-export function listClosedSideChats(parentSessionId: string): readonly ClosedSideEntry[] {
-  const entries = new Map(readLegacy(parentSessionId).map(entry => [entry.childId, entry]))
+export function listClosedSideChats(parentSessionId: string, projected: readonly ClosedSideEntry[] = []): readonly ClosedSideEntry[] {
+  const entries = new Map(projected.map(entry => [entry.childId, entry]))
+  for (const entry of readLegacy(parentSessionId)) entries.set(entry.childId, entry)
   const changes = new Map<string, StoredEntry>()
   const prefix = parentPrefix(parentSessionId)
   for (const store of [browserStorage('localStorage'), browserStorage('sessionStorage')]) {
@@ -118,22 +119,22 @@ export function allClosedSideChats(): readonly ClosedSideEntry[] {
       try { parents.add(decodeURIComponent(key.slice(KEY_PREFIX.length).split(':')[0]!)) } catch { /* Ignore malformed keys. */ }
     }
   }
-  return [...parents].flatMap(listClosedSideChats)
+  return [...parents].flatMap(parent => listClosedSideChats(parent))
 }
 
 /** Reopening consumes the record; closing the same child later writes it again. */
-export function dropClosedSideChat(parentSessionId: string, childId: string): boolean {
+export function dropClosedSideChat(parentSessionId: string, childId: string, hideProjected = false): boolean {
   try {
     const key = entryKey(parentSessionId, childId)
     const legacy = readLegacy(parentSessionId)
     const wasLegacy = legacy.some(entry => entry.childId === childId)
     const durable = readStored(browserStorage('localStorage'), key)
     const fallback = readStored(browserStorage('sessionStorage'), key)
-    if (!wasLegacy && !durable?.entry && !fallback?.entry) return true
+    if (!hideProjected && !wasLegacy && !durable?.entry && !fallback?.entry) return true
     const tombstone = encodeStored(key, null)
     try { localStorage.setItem(key, tombstone) }
     catch (error) {
-      if (!wasLegacy && !durable?.entry && fallback?.entry) {
+      if (!hideProjected && !wasLegacy && !durable?.entry && fallback?.entry) {
         sessionStorage.removeItem(key)
         return true
       }

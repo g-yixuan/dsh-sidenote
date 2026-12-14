@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { forkAndRegister, retainSession, sessionBusyOf } from '../src/client/sidechat/lifecycle.ts'
-import { inheritedBoundarySource, unfinishedCompactionCut } from '../src/client/host/chat.ts'
+import { inheritedBoundarySource, sidechatCut, unfinishedCompactionCut } from '../src/client/host/chat.ts'
 import { clearForkQueue } from '../src/client/host/submission.ts'
 import type { Context, SessionBinding, SessionFace } from '../src/client/host/contracts.ts'
 
@@ -79,6 +79,27 @@ describe('fork cut and history ownership', () => {
     expect(unfinishedCompactionCut(session)).toBe(11)
     entries.push({ event: { type: 'compaction/end', seq: 14, data: { turn: null, sourceCommandId: 'compact-1' } } })
     expect(unfinishedCompactionCut(session)).toBeUndefined()
+  })
+  it.each(['plan/mode', 'goal/change', 'todo/write', 'partial'])('waits for native cleanup with %s and releases on abort', async kind => {
+    const entries = [
+      { event: { type: kind, seq: 1, data: {} } },
+      { event: { type: 'compaction/start', seq: 2, data: { turn: null } } },
+    ]
+    let notify!: () => void
+    const off = vi.fn()
+    const session = { eventSource: {
+      getSnapshot: () => ({ entries, hasMore: kind === 'partial' }),
+      subscribe(fn: () => void) { notify = fn; return off },
+    } } as unknown as SessionFace
+    const controller = new AbortController()
+    const canceled = sidechatCut(session, controller.signal)
+    controller.abort()
+    await expect(canceled).rejects.toMatchObject({ name: 'AbortError' })
+    const pending = sidechatCut(session)
+    entries.push({ event: { type: 'compaction/end', seq: 3, data: {} } })
+    notify()
+    await expect(pending).resolves.toBeUndefined()
+    expect(off).toHaveBeenCalledTimes(2)
   })
   it('removes only a fresh fork’s pending copies and refuses to proceed on rejection', async () => {
     const updateQueue = vi.fn(async () => ({ ok: true as boolean, error: { message: 'queue rejected' } }))

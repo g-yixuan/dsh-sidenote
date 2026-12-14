@@ -6,7 +6,7 @@ English · [中文](usage.md) · [Back to the overview](../README_EN.md)
 
 A side chat forks the current main session with a full history snapshot, without compressing it into a summary. It is a real, independent DSH session that supports further conversation.
 
-Side chats carry the main conversation's context forward and support context-cache reuse, reducing repeated computation and input costs for the portions that hit the cache.
+The first side question uses the latest available main history when possible. The two conversations then progress independently. Selected answers return with your next main message. History still counts toward the context window. Cache hits and charges depend on the provider. Click the usage counter below a reply to inspect that turn.
 
 Use the session header's **Side** button, the right-sidebar entry, or `/side` in the main composer. Side chats reuse the main conversation’s native composer, message flow, tools, model and reasoning controls, permissions, commands, file references and attachments. Answer approvals and questions in the panel. Completion notifications require a successful turn; stopping or failing is not completion.
 
@@ -36,7 +36,7 @@ Hidden side chats remain runnable. Reopen them from the recently closed entries 
 
 ## Select and annotate
 
-On DSH 0.2.2, the Sidenote toolbar offers **Quote**, **Add to conversation**, and **Ask in side chat** in the main conversation. Quote inserts a native quote block into the source conversation's composer, where you can add your question. Add to conversation opens the annotation editor so you can write notes for individual passages and send them together. Main and side chats share the same toolbar, annotation editor, and previews.
+On DSH 0.3.x, the Sidenote toolbar offers **Quote**, **Add to conversation**, and **Ask in side chat** in the main conversation. Quote inserts a native quote block into the source conversation's composer, where you can add your question. Add to conversation opens the annotation editor so you can write notes for individual passages and send them together. Main and side chats share the same toolbar, annotation editor, and previews.
 
 1. Select text in a completed assistant progress reply or final answer, including several reply bodies in the same turn.
 2. Choose to add it to the main conversation or ask in a side chat, then write a note.

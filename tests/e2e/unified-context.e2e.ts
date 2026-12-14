@@ -48,8 +48,13 @@ for (const real of [false, true]) for (const openIdle of [false, true]) test(`${
   const reader = await expand(side)
   await expect(reader).toContainText(marker)
   await send(side, '只回复主线的项目名与本轮完整核验码。不要执行主线任务，不调用工具。')
-  await expect(side).not.toHaveAttribute('data-sidenote-chat-session', child)
-  child = (await side.getAttribute('data-sidenote-chat-session'))!
+  if (openIdle) {
+    await expect(side).not.toHaveAttribute('data-sidenote-chat-session', child)
+    child = (await side.getAttribute('data-sidenote-chat-session'))!
+  } else {
+    // A native fork during generation already contains the latest user input.
+    await expect(side).toHaveAttribute('data-sidenote-chat-session', child)
+  }
   await expect.poll(() => userMessagesOf(child).some(text => text.includes('只回复主线的项目名'))).toBe(true)
   await expect(side.locator('[data-chat-flow-kind="assistant-step"]:not([data-chat-group-part="reasoning"])')).toHaveCount(1)
   await expect(side.getByRole('button', { name: stop })).toHaveCount(0, { timeout: 60_000 })

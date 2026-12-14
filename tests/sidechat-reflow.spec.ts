@@ -52,3 +52,19 @@ describe('fork-local final answers', () => {
     expect(side.reflow.list('parent')).toHaveLength(2)
   })
 })
+
+it('批注独立成问，保留选文和文档出处，过滤旧回流与继承问题', async () => {
+  const { buildProtocolBlock } = await import('../src/client/annotations/format.ts')
+  const block = buildProtocolBlock([
+    { text: 'x < y & z', note: '为什么？' }, { text: 'second', note: '' },
+    { text: 'reference', note: '', document: { sessionId: 'source', path: 'dir/spec.md' } },
+  ], [{ id: 1, sessionId: 'old', text: 'earlier result', sideTitle: 'old', createdAt: 1 }])
+  for (const body of ['', '\n\nInclude the caveat']) {
+    const pairs = pairQuestions([
+      message('user', 'parent question', 1), message('assistant', 'unpaired', 3),
+      message('user', block + body, 4), message('assistant', 'answer', 5),
+    ], 2)
+    expect(pairs.has('3')).toBe(false)
+    expect(pairs.get('5')).toBe('spec.md\n> reference\n\n> x < y & z\n为什么？\n\n> second' + body)
+  }
+})

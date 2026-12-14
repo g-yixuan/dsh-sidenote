@@ -138,6 +138,7 @@ export interface SessionListSnapshot {
 
 export interface ForkOptions {
   sessionId: SessionId
+  origin?: 'side'
   atSeq?: number
   increaseTitle?: boolean
 }
@@ -201,9 +202,10 @@ export interface UiConversationLike {
 
 export interface SessionsService {
   list: ObservableSnapshot<SessionListSnapshot>
+  refreshProjections?(sessionId: string): Promise<unknown>
   fork(opts: ForkOptions): Promise<SessionId>
   /** 0.1.7+：显式持有 generation；旧宿主缺席时继续使用 binding 的旧语义。 */
-  retain?(id: SessionId, options: { source: string; signal?: AbortSignal }): SessionReference
+  retain?(id: SessionId, options: { source: string; signal?: AbortSignal; facets?: { conversation: true } }): SessionReference
   binding(id: SessionId): SessionBinding | undefined
   scope(id: SessionId): Context | undefined
   open?(id: SessionId): void
@@ -212,6 +214,7 @@ export interface SessionsService {
 // ── workspaces (dsh-client-runtime) ─────────────────────────────────────────
 
 export interface WorkspacesService {
+  list?: ObservableSnapshot<{ archivedSessionIds: readonly string[] }>
   archiveSession(sessionId: SessionId): Promise<void>
   /**
    * 0.1.7+ 新增；同时是 ArchivedSessionGate 的版本判据——该宿主把「已归档」
@@ -329,7 +332,16 @@ export interface Context extends CordisContext {
  */
 export interface SessionListSnapshot {
   phase?: 'pending' | 'ready'
-  byId?: Record<string, { blank?: boolean } | undefined>
+  byId?: Record<string, {
+    blank?: boolean
+    cwd?: string
+    origin?: string
+    parentId?: string
+    displayTitle?: string
+    updatedAt?: number
+    retainedBy?: Record<string, number>
+  } | undefined>
+  projectionsBySession?: Record<string, { values: { sideConversations?: readonly string[] } } | undefined>
 }
 
 /**

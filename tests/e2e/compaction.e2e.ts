@@ -37,6 +37,9 @@ test('native side send during standalone compaction does not inherit its lock or
   expect(sessionEventsOf(child).some(event => event.type === 'command/run' && event.data.name === 'compact')).toBe(false)
   await side.locator('[data-composer-input]').fill('Side reply while the main compact transaction is pending')
   await side.locator('[data-composer-input]').press('Enter')
+  expect(sessionEventsOf(child)[0]).toMatchObject({ origin: 'side', parentSession: mainId })
+  await expect.poll(() => sessionEventsOf(mainId).filter(event =>
+    event.type === 'plugin:client-ui-sidechat/forked' && JSON.stringify(event.data).includes(child))).toHaveLength(1)
   await expect(side.locator('[data-chat-flow-kind="assistant-step"]')).toBeVisible()
   await expect(side.getByRole('button', { name: /^(Stop generating|停止生成)$/ })).toHaveCount(0)
   await expect(side.locator('[data-sidenote-main-context]')).toContainText(/As of|截至/)

@@ -2,20 +2,19 @@
 
 [中文](compatibility.md) · English
 
-The development branch maintains **the current RC/release series, with one optional alpha series admitted through validation**, sharing native Conversation. A series is the complete version without its prerelease suffix, such as `0.2.1`. The current series covers later RCs and the unsuffixed release from its minimum compatible RC. The alpha series covers later alphas from its minimum compatible alpha.
+Installation follows the host minor series. DSH and our discovery checks include prereleases in `>=0.3.0-0 <0.4.0-0`.
 
-Installation eligibility and validation evidence are recorded separately. In `package.json`, `dshSupport` stores the current series' `minimum` and sorted `verified` inventory. The optional `alpha` entry stores the same fields for the additional alpha series. Ordinary PRs test each series' minimum and latest verified host, deduplicated. Periodic canaries cover intermediate and new versions. Future RCs and alphas may be installed before validation, with verification recorded against actual execution evidence.
+| Installable | Full Web validation | Basic checks |
+|---|---|---|
+| 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
 
-| Series | Minimum compatible host | Verified exact versions | Required hosts on ordinary PRs |
-|---|---|---|---|
-| Current RC/release: 0.2.2 | 0.2.2-rc.1 | rc.1 | 0.2.2-rc.1 |
+Basic checks cover installation, forking, reflow and recovery in another browser. Desktop checks exercise the native flow and dedicated status service on the official macOS arm64 0.3.0-rc.1 build. Windows, Linux and community builds remain unverified.
 
-The table describes the full Web validation window. Ordinary PRs additionally require key journeys on the official macOS arm64 Desktop 0.2.2-rc.3 and rc.5, plus a dedicated status-service scenario on rc.3; scheduled canaries cover new in-window releases from the official stable/nightly feeds. See [maintenance](maintaining_EN.md). Desktop smoke does not establish full Web verification or verification of Windows, Linux or community builds.
-
-The 0.2.2 range applies from plugin 0.8.3. Version 0.8.2 declares `>=0.2.1-rc.2 <0.2.2-0`, and published installations follow their Release and npm package. DSH 0.2.2 requires Node.js 24.9 or newer. Additional alpha series require validation before admission.
+DSH 0.3 requires Node.js `^24.22.3 || >=26.13.1`. Version 0.2.3-alpha.4 remains unsupported. Upgrade to 0.3.x or use an older combination below.
 
 | Retired host | Installation to retain |
 |---|---|
+| DSH 0.2.2 (from rc.1) | Pin dsh-sidenote 0.8.12 |
 | DSH 0.2.1 (from rc.2) | Pin dsh-sidenote 0.8.2 |
 | DSH 0.2.0-rc.2 | Pin dsh-sidenote 0.7.6 |
 | DSH 0.1.7-rc.2 / 0.1.5-rc.2, no BS | Pin dsh-sidenote 0.6.5 |
@@ -26,23 +25,39 @@ The 0.2.2 range applies from plugin 0.8.3. Version 0.8.2 declares `>=0.2.1-rc.2 
 
 Outside the window, the current branch carries no separate chat interface or per-PR historical-host matrix and does not backport features or routine fixes. Historical npm packages and Releases remain available. Critical patches are scoped separately; no long-lived branch per host is needed.
 
-## Keeping an older host compatible
+## Native side chat
 
-On DSH 0.2.1, pin its last compatible plugin:
+Sidenote keeps its selection, side chat and reflow controls. It loads the official side chat service and takes over the matching UI while active. Disabling Sidenote restores any previously enabled official side chat UI and preserves the profile settings.
 
 ```bash
-dsh plugin --profile web add --save-exact dsh-sidenote@0.8.2
+pnpm build && pnpm pack
+DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount
+DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount --smoke
+```
+
+Tests install, remove and reinstall via the CLI in an isolated profile. The official side chat installs first by default. Set `last` for the reverse order and `DSH_E2E_BROWSER_CHANNEL=msedge` for Edge.
+
+During a standalone `/compact`, Sidenote can branch immediately before the command when the loaded history rules out inherited task state. The official service still indexes the side conversation. If the history is partial or contains task state, creation waits for compaction to finish.
+
+The source session indexes new side chats after use. Removing a recovery item hides it locally. Old browser records remain readable, but earlier regular forks cannot be indexed retroactively on another device. When Sidenote is removed, an official client that was previously enabled can reopen indexed conversations. It may show Sidenote XML in earlier messages. The default read-only instructions do not isolate the shared workspace. The controller and loader interfaces are experimental and require fresh validation on each new host version.
+
+## Keeping an older host compatible
+
+On DSH 0.2.2 from rc.1, pin the last compatible plugin.
+
+```bash
+dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 ```
 
 Earlier 0.1 hosts pin 0.6.5 as listed above. This writes an exact profile dependency so broad dependency updates cannot cross the compatibility boundary. After upgrading into the window, install a compatible newer plugin.
 
 Three layers enforce this policy:
 
-- **Repository:** `dshSupport` records series floors and verified versions. `node scripts/host-window.mjs` checks both DSH engines and the UI primitives peer against the series ranges and generates an exact CI matrix; `--all` emits all verified versions. The development range is `>=0.2.2-rc.1 <0.2.3-0`, bounding the current 0.2.2 RC/release series. DSH 0.2.0 checks DSH peers, so root engines alone is insufficient.
+- **Repository** uses `dshSupport.series` for installation and `verified` for exact versions with full evidence. `node scripts/host-window.mjs` checks both engines and the UI primitives peer and outputs the CI matrix.
 - **npm:** retain historical packages and point `latest` at the current plugin release. Dist-tags are aliases, not host-aware selection; old packages need neither removal nor a new name.
 - **DSH installer/market:** enforce the declared range. The 0.2.1 market can select compatible releases from a complete index. Direct CLI installation rejects incompatible targets or restores the prior installation, without promising to search all historical npm versions. Automatic fallback on earlier installers is unverified.
 
-Adding an alpha series and rolling the current series both require full functional, relevant real-model, and visible-browser journeys. Update the inventory, all three ranges, and bilingual guides through a PR, effective with the plugin release. Maintenance continues for the current RC series when an alpha series is added. On reaching RC/release, admit that series as the current series, remove its alpha window, and record the former series' last compatible plugin and exact installation command. Validate the next alpha series separately. Feature PRs retain the package version and releases use a separate PR.
+Changing the minor series requires a PR updating all three ranges, tests and both guides. Pin the last compatible plugin on older hosts.
 
 ## Native conversation reuse
 
@@ -64,17 +79,17 @@ Reports download only on request and are never uploaded automatically. They cont
 
 ## Validation and rolling admission
 
-Relevant PRs run `ci`, every `plugin-mount` for the minimum and latest verified hosts of both the current and alpha series, and the fixed `host-compatibility` summary. Failed, cancelled, or skipped dependencies cannot pass. Required checks remain ci + host-compatibility. Window changes keep these names; gate-structure changes require updating and reading back the actual ruleset.
+Every PR runs `ci` and checks both ends of the verified list. See the [maintenance guide](maintaining_EN.md) for the `host-compatibility` gate.
 
-Daily canary reads npm's versions and latest / next / alpha tags once. Using the same installation ranges, it deduplicates and runs full journeys for every published version awaiting verification, each series' newest published version, and in-window channel targets. This catches RCs and alphas whose tags advanced between probes. Every Monday, and when host-canary is enabled manually, it tests every published in-window version, including intermediate versions. Channels older than the current minimum remain in the report and follow the historical compatibility table. Other outside-window channels, including an alpha series reaching beta/RC, produce an admission failure while in-window hosts still run. Missing next or alpha tags may be skipped.
+Daily checks discover new hosts from npm versions and latest, next and alpha tags. Weekly checks cover all published versions in range. Unverified versions are installable. Resolve any incompatibility or narrow the range explicitly by PR.
 
 Each host uses official installation, isolated DSH_HOME, actual component versions, and the current bundle digest. Controlled models cover queue, stop, rejection, recovery, and main/side isolation; the separate official Flash lane validates external responses and real tools. Reports distinguish message acceptance from successful model replies. After full functional, relevant real-model, and visible-browser validation, record a new version in `verified` through a PR. Canary does not write verification records, publish plugins, or upgrade user environments, and is outside the required per-PR gate.
 
-Future RCs and alphas within their admitted series may be installed before validation completes. If an interface actually breaks, adapt it or narrow the declared range through a PR identifying the affected versions. Evidence covers only versions actually exercised; minimum/latest checks do not replace intermediate-version admission and periodic regression. `pnpm test:compat` verifies that an incompatible update restores the current compatible build. At series retirement, separately verify that the old host rejects the new build and restores the exact historical dependency, package manifest, and client/server bytes; do not retain the old host in ordinary functional matrices. After `pnpm build && pnpm pack`, run this retirement check:
+Use `pnpm test:compat` to check rollback after an incompatible update. Run `pnpm build && pnpm pack` before checking the retired host.
 
 ```bash
-DSH_CMD="npx -y --package @deepseek-ai/dsh@0.2.1-rc.5 dsh" \
-DSH_COMPAT_BASELINE=dsh-sidenote@0.8.2 \
+DSH_CMD="npx -y --package @deepseek-ai/dsh@0.2.2-rc.5 dsh" \
+DSH_COMPAT_BASELINE=dsh-sidenote@0.8.12 \
 DSH_COMPAT_REJECTED="file:$PWD/dsh-sidenote-$(node -p 'require("./package.json").version').tgz" \
 pnpm test:compat
 ```

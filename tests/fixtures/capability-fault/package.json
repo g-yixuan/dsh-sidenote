@@ -9,7 +9,7 @@
     },
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-client-runtime"
+        "@deepseek-ai/dsh-api-session-controller"
       ],
       "platform": "web"
     }

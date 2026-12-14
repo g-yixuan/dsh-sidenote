@@ -85,3 +85,11 @@ it('keeps document geometry independent from a composer in another sidebar pane'
   expect(captured.view).toBe(p.root)
   expect(quoteClipOf(captured.body, captured.view)).toMatchObject({ top: 100, bottom: 500 })
 })
+
+it('映射新宿主的绝对文档地址，保留工作区内的相对路径和页码', async () => {
+  const { excerptSource } = await import('../src/client/host/documents.ts')
+  const source = { sessionId: 'a', path: '/root/project/docs/a.pdf', pageStart: 3, pageEnd: 4 }
+  expect(excerptSource(source, '/root/project/')).toEqual({ ...source, path: 'docs/a.pdf' })
+  expect(excerptSource(source, '/root/pro')).toEqual({ ...source, path: 'a.pdf' })
+  expect(excerptSource({ ...source, path: 'D:\\code\\docs\\a.pdf' }, 'D:\\code').path).toBe('docs/a.pdf')
+})

@@ -130,7 +130,7 @@ test('恢复身份缺失时提示找回，不悄悄新建侧聊', async ({ page 
     }
   })
   let forks = 0
-  page.on('request', request => { if (request.url().endsWith('/api/session/fork')) forks++ })
+  page.on('request', request => { if (/\/api\/(?:session|sidechat)\/fork$/.test(request.url())) forks++ })
   await page.reload()
   await expect(page.getByRole('alert').filter({ hasText: /original side chat could not be restored|未能恢复原侧聊/ })).toBeVisible()
   await expect(sideChatOf(page)).toHaveCount(0)

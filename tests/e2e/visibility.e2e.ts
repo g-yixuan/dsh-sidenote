@@ -25,7 +25,7 @@ async function observeList(page: Page): Promise<number> {
   })
 }
 
-test('side session visibility: creation never flashes, hidden chats run, and a saved copy appears', async ({ page }) => {
+test('side session visibility: creation never flashes, hidden chats run, and a saved copy appears', async ({ page, browser }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(String(error)))
   await prepareSeedPage(page)
@@ -38,6 +38,10 @@ test('side session visibility: creation never flashes, hidden chats run, and a s
     await new Promise(resolve => setTimeout(resolve, 250))
     await route.fulfill({ response })
   })
+  // #119: a client already viewing the parent must not depend on the creator's browser storage.
+  const peer = await browser.newPage()
+  await prepareSeedPage(peer)
+  await observeList(peer)
   const baseline = await observeList(page)
   const child = await openSideChat(page)
   expect(forked).toContain(child)
@@ -61,6 +65,14 @@ test('side session visibility: creation never flashes, hidden chats run, and a s
   await expect(side.getByRole('button', { name: /^(Stop generating|停止生成)$/ })).toHaveCount(0)
   expect(userMessagesOf(process.env.DSH_E2E_SEED_SESSION!).some(text => text.includes(message))).toBe(false)
   await expect(row).toHaveCount(0)
+
+  const peerRow = peer.locator(`[data-row-key="session:${child}"]`)
+  const peerFrames = await peer.evaluate(() => window.__sidenoteListObservations)
+  expect(peerFrames.some(frame => frame.keys.includes(`session:${child}`))).toBe(false)
+  await peer.reload()
+  await expect(peer.locator(`[data-conversation-session="${process.env.DSH_E2E_SEED_SESSION!}"]`)).toBeVisible()
+  await expect(peerRow).toHaveCount(0)
+  await peer.close()
 
   await page.getByRole('button', { name: /^(Search sessions|搜索会话)$/ }).click()
   const search = page.getByPlaceholder(/Search session names|Search sessions|搜索会话/)

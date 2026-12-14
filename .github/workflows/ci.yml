@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       host-canary:
-        description: Probe all published hosts in the supported current and alpha series
+        description: Probe all published hosts in the supported minor series
         type: boolean
         default: false
   # Daily discovery; Monday and manual canaries cover every published in-window host.

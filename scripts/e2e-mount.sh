@@ -20,6 +20,9 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DSH_CMD="${DSH_CMD:-dsh}"
 PORT="${PORT:-0}"
 TARBALL="${TARBALL:-}"
+EXPECTED_CLIENT="$ROOT/lib/client.js"
+export DSH_E2E_SIDECHAT_ORDER="${DSH_E2E_SIDECHAT_ORDER:-first}"
+case "$DSH_E2E_SIDECHAT_ORDER" in first|last) ;; *) echo "Expected first or last" >&2; exit 1 ;; esac
 GREP_FILTER=""
 SMOKE=""
 if [ "${1:-}" = "--grep" ]; then GREP_FILTER="${2:?--grep 需要参数}"; fi
@@ -47,7 +50,7 @@ if [ -z "$TARBALL" ]; then
   TARBALL="$ROOT/dsh-sidenote-$VERSION.tgz"
 fi
 [ -n "$TARBALL" ] && [ -f "$TARBALL" ] || die "找不到 tarball——先运行 pnpm build && pnpm pack"
-TARBALL="$(cd "$(dirname "$TARBALL")" && pwd)/$(basename "$TARBALL")"
+export TARBALL="$(cd "$(dirname "$TARBALL")" && pwd)/$(basename "$TARBALL")"
 say "tarball: $TARBALL"
 
 SCRATCH="${DSH_HOME_BASE:-$(mktemp -d /tmp/dsh-sidenote-e2e.XXXXXX)}"
@@ -152,8 +155,11 @@ EOF
 
 BS_VERSION="${BS_VERSION:-none}"
 [ "$BS_VERSION" = "none" ] || die "This branch validates native hosts only; legacy hosts pin plugin 0.6.5"
+OFFICIAL="@deepseek-ai/dsh-client-ui-sidechat@$DSH_VERSION"
+[ "$DSH_E2E_SIDECHAT_ORDER" != first ] || $DSH_CMD plugin --profile web add "$OFFICIAL"
 say "安装本插件 tarball..."
 $DSH_CMD plugin --profile web add "file:$TARBALL"
+if [ "$DSH_E2E_SIDECHAT_ORDER" = last ]; then $DSH_CMD plugin --profile web add "$OFFICIAL"; fi
 
 node -e '
   const fs = require("fs");
@@ -229,7 +235,7 @@ if [ -n "${DSH_E2E_REAL_KEY_FILE:-}" ]; then
 EOF
 fi
 mkdir -p "$ROOT/test-results"
-node - "$SCRATCH/host-inventory.json" "${DSH_EXPECTED_VERSION:-}" "$DSH_VERSION" "$BS_VERSION" "$ROOT/package.json" "$ROOT/lib/client.js" <<'JS'
+node - "$SCRATCH/host-inventory.json" "${DSH_EXPECTED_VERSION:-}" "$DSH_VERSION" "$BS_VERSION" "$ROOT/package.json" "$EXPECTED_CLIENT" <<'JS'
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
 const [file, expected, actualHost, bs, manifest, client] = process.argv.slice(2)
@@ -286,6 +292,7 @@ Object.assign(inventory, JSON.parse(fs.readFileSync(runtimeFile, 'utf8')))
 for (const id of ['dsh-sidenote', '@deepseek-ai/dsh-client-ui-conversation']) {
   if (!inventory.runtimePackages[id]?.version) throw new Error('Active host version missing: ' + id)
 }
+if (inventory.runtimePackages['@deepseek-ai/dsh-client-ui-sidechat']) throw new Error('Duplicate sidechat UI')
 if (inventory.runtimePackages['dsh-sidenote'].version !== inventory.requestedPlugin) throw new Error('Mounted plugin version mismatch')
 if (inventory.runtimePackages['dsh-sidenote'].clientSha256 !== inventory.expectedClientSha256) throw new Error('Mounted plugin is not the current build')
 if (inventory.requestedBetterSidebar !== null && inventory.runtimePackages['dsh-better-sidebar']?.version !== inventory.requestedBetterSidebar) throw new Error('Mounted better-sidebar version mismatch')
@@ -302,6 +309,8 @@ if [ -n "$SMOKE" ]; then
 else
   specs=(onboarding.e2e.ts mount-direct.e2e.ts multiple.e2e.ts multiple-lifecycle.e2e.ts annotations.e2e.ts body-selection.e2e.ts document-quotes.e2e.ts native-quote.e2e.ts reply-defaults.e2e.ts core.e2e.ts running.e2e.ts side-selection.e2e.ts diagnostics.e2e.ts visibility.e2e.ts parity.e2e.ts interaction.e2e.ts context-reading.e2e.ts context-lifecycle.e2e.ts unified-context.e2e.ts recovery.e2e.ts review-boundaries.e2e.ts context-submission.e2e.ts compaction.e2e.ts official-model.e2e.ts)
 fi
+specs+=(native-service.e2e.ts)
+if [ -n "$SMOKE" ]; then specs+=(cache-prefix.e2e.ts visibility.e2e.ts document-quotes.e2e.ts); fi
 specs=(header-style.e2e.ts "${specs[@]}")
 if [ -z "$SMOKE" ]; then specs+=(cache-prefix.e2e.ts cache-handoff.e2e.ts copy-session-id.e2e.ts); fi
 DSH_E2E_URL="$URL" DSH_E2E_WORKSPACE="$WORKSPACE_DIR" DSH_E2E_SEED_SESSION="$SEED_SESSION_ID" DSH_E2E_HOME="$DSH_HOME" \

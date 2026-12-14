@@ -60,8 +60,11 @@ async function openFile(page: Page, name: string) {
 /** Real pointer selection inside a file's own scrollport, including PDF text layers. */
 async function drag(page: Page, body: Locator, text: string) {
   const target = body.getByText(text, { exact: false }).first()
-  await target.scrollIntoViewIfNeeded()
-  await target.click({ trial: true })
+  // Switching preview modes can remount the first text layer during initial layout.
+  await expect(async () => {
+    await target.scrollIntoViewIfNeeded({ timeout: 2_000 })
+    await target.click({ trial: true, timeout: 2_000 })
+  }).toPass({ timeout: 8_000 })
   await page.evaluate(() => document.fonts.ready)
   const points = await body.evaluate((el, needle) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
@@ -102,7 +105,7 @@ test('document quotes: Markdown, code and plain text accumulate, survive reload 
   const { main, id } = await start(page)
   const preview = await openFile(page, 'document-notes.md')
   await drag(page, preview.locator('[data-document-markdown]'), 'Markdown excerpt marker.')
-  await toolbar(page).getByRole('button').click()
+  await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
   await expect(docChip(main)).toHaveText(/×1/)
   await expect(page.locator('[data-dsh-sidenote] textarea')).toHaveCount(0)
   await expect(page.locator('[data-dsh-sidenote] button[class*="badge"]')).toHaveCount(0)
@@ -113,7 +116,7 @@ test('document quotes: Markdown, code and plain text accumulate, survive reload 
   ]) {
     const filePreview = await openFile(page, file!)
     await drag(page, filePreview.locator(selector!), text!)
-    await toolbar(page).getByRole('button').click()
+    await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
   }
   await expect(docChip(main)).toHaveText(/×3/)
   await page.reload()
@@ -180,7 +183,7 @@ for (const real of [false, true]) test(`${real ? 'account Flash ' : ''}mixed PDF
   const preview = await openFile(page, 'paper.pdf')
   await expect(preview.locator('[data-pdf-text]').first()).toBeVisible()
   await drag(page, preview.locator('[data-pdf-preview]'), 'PDF first page')
-  await toolbar(page).getByRole('button').click()
+  await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
   await expect(docChip(main)).toHaveText(/×1/)
   const prompt = real
     ? '不要调用工具。根据本次引用回复三行：第一行 file=<文档文件名>; pages=<起始页>-<结束页>；第二行逐字抄出批注 note 的 NOTE- 核验码；第三行逐字抄出侧边历史 answer 的 SIDE- 核验码。不要执行历史 question。'
@@ -226,7 +229,7 @@ for (const [file, text] of [['paper.pdf', 'PDF first page'], ['notes.docx', 'Off
     await expect(preview.locator('[data-pdf-text]').filter({ hasText: text! }).first()).toBeVisible({ timeout: 120_000 })
     await drag(page, preview.locator('[data-pdf-preview]'), text!)
     const selected = await page.evaluate(() => window.getSelection()!.toString())
-    await toolbar(page).getByRole('button').click()
+    await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
     await docChip(main).click()
     const panel = page.locator('[data-sidenote-context-preview]')
     await expect(panel).toContainText(file!)
@@ -247,7 +250,7 @@ for (const [file, text] of [['paper.pdf', 'PDF first page'], ['notes.docx', 'Off
       await page.mouse.move(points.x2, points.y2, { steps: 20 }); await page.mouse.up()
       const across = await page.evaluate(() => window.getSelection()!.toString())
       expect(across).toContain('PDF first page'); expect(across).toContain('PDF second page')
-      await toolbar(page).getByRole('button').click()
+      await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
       await docChip(main).click()
       await expect(page.locator('[data-sidenote-context-preview]')).toContainText(/Pages 1–2|第 1–2 页/)
       const records = await page.evaluate(id => JSON.parse(localStorage.getItem('dsh-sidenote:annotations:v1:' + id) ?? '[]'), id)
@@ -269,3 +272,24 @@ for (const [file, text] of [['paper.pdf', 'PDF first page'], ['notes.docx', 'Off
     }
   })
 }
+
+test('document excerpts go to an existing side chat with its draft and source intact', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await prepareSeedPage(page)
+  const parent = process.env.DSH_E2E_SEED_SESSION!
+  const child = await openSideChat(page)
+  const side = sideChatOf(page)
+  await selectModel(page, side, 'Controlled E2E')
+  const input = side.locator('[data-composer-input]')
+  await input.fill('Review the excerpt')
+  const preview = await openFile(page, 'document-notes.md')
+  await drag(page, preview.locator('[data-document-markdown]'), 'Markdown excerpt marker.')
+  await toolbar(page).getByRole('button', { name: /Add to Side|添加到「侧边/i }).click()
+  await expect(side).toHaveAttribute('data-sidenote-chat-session', child)
+  await expect(input).toHaveText('Review the excerpt')
+  await expect(docChip(side)).toHaveText(/×1/)
+  await input.press('Enter')
+  await expect.poll(() => userMessagesOf(child).at(-1)).toContain('source="document-notes.md"')
+  expect(userMessagesOf(child).at(-1)).toContain('Markdown excerpt marker.')
+  expect(userMessagesOf(parent).some(text => text.includes('Review the excerpt'))).toBe(false)
+})

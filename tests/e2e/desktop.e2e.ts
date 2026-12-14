@@ -43,8 +43,10 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     }
     const workspace = page.getByRole('treeitem', { name: /^workspace(?:\s|$)/i })
     await expect(workspace).toBeVisible({ timeout: 30_000 })
-    if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
-    await expect(workspace).toHaveAttribute('aria-expanded', 'true')
+    await expect(async () => {
+      if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click()
+      await expect(workspace).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
     await openSeedSession(page, { clickById: true })
     const parentId = process.env.DSH_E2E_SEED_SESSION!
     const main = page.locator(`[data-conversation-session="${parentId}"]`).first()

@@ -9,6 +9,7 @@ import type { SessionId } from './host/contracts.ts'
 
 export interface SideChatBridge {
   captureTarget(sessionId: SessionId): {
+    childId?: string
     title?: string
     resolve(signal: AbortSignal): Promise<{ childId: string; title: string; isOpen(): boolean }>
   }

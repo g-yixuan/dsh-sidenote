@@ -34,32 +34,39 @@ const hosts = (result: ReturnType<typeof resolve>) => {
 }
 
 describe('current and alpha native host windows', () => {
-  it('admits the new RC series and rejects old hosts for the current plugin', () => {
+  it('allows the full 0.3 line with the same prerelease boundaries as DSH', () => {
     const value = liveManifest()
-    expect(hosts(resolve(value))).toEqual(['0.2.2-rc.1'])
-    for (const version of ['0.2.1-rc.5', '0.2.1', '0.2.2-alpha.3', '0.2.3-alpha.1']) {
+    expect(hosts(resolve(value))).toEqual(['0.3.0-rc.1'])
+    for (const version of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.4.0-alpha.1', '0.4.0', 'latest']) {
       expect(JSON.parse(resolve(value, ['--candidate', version]).stdout).eligible).toBe(false)
     }
-    for (const version of ['0.2.2-rc.1', '0.2.2-rc.100', '0.2.2']) {
+    for (const version of ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0', '0.3.1-alpha.1', '0.3.1-beta.2', '0.3.1-rc.1', '0.3.99']) {
       expect(JSON.parse(resolve(value, ['--candidate', version]).stdout).eligible).toBe(true)
     }
   })
 
   it('records older channels after rollover and still requires admission for newer series', () => {
     const registry = {
-      versions: ['0.2.1-rc.5', '0.2.2-alpha.3', '0.2.2-rc.1', '0.2.3-alpha.1'],
-      'dist-tags': { latest: '0.2.1-rc.5', next: '0.2.2-rc.1', alpha: '0.2.2-alpha.3' },
+      versions: ['0.2.2-rc.5', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.1-rc.1', '0.4.0-alpha.1'],
+      'dist-tags': { latest: '0.2.2-rc.5', next: '0.3.0-rc.1', alpha: '0.3.0-alpha.1' },
     }
     const result = resolve(liveManifest(), [], registry)
-    expect(hosts(result)).toEqual(['0.2.2-rc.1'])
+    expect(hosts(result)).toEqual(['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.1-rc.1'])
+    expect(JSON.parse(result.stdout).unverified).toEqual(['0.3.0-alpha.1', '0.3.1-rc.1'])
     const plan = JSON.parse(result.stdout)
     expect(plan.channels.filter((channel: { eligible: boolean; olderThanMinimum: boolean }) => !channel.eligible && !channel.olderThanMinimum)).toEqual([])
-    registry['dist-tags'].alpha = '0.2.3-alpha.1'
+    registry['dist-tags'].alpha = '0.4.0-alpha.1'
     const advanced = JSON.parse(resolve(liveManifest(), [], registry).stdout)
     expect(advanced.channels.filter((channel: { eligible: boolean; olderThanMinimum: boolean }) => !channel.eligible && !channel.olderThanMinimum)).toEqual([
-      { channel: 'alpha', version: '0.2.3-alpha.1', eligible: false, verified: false, olderThanMinimum: false },
+      { channel: 'alpha', version: '0.4.0-alpha.1', eligible: false, verified: false, olderThanMinimum: false },
     ])
   })
+  it.each([[], ['0.4.0-alpha.1'], ['0.3.0', '0.3.0'], ['0.3.1', '0.3.0']].map(verified => ({ verified })))('rejects invalid current evidence %#', ({ verified }) => {
+    const value = liveManifest()
+    value.dshSupport.verified = verified
+    expect(resolve(value).status).not.toBe(0)
+  })
+
   it('bounds required PR checks while retaining the full verified inventory', () => {
     expect(hosts(resolve())).toEqual(['0.2.1-rc.2', '0.2.1-rc.5', '0.2.2-alpha.3'])
     expect(hosts(resolve(manifest(), ['--all']))).toEqual(['0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5', '0.2.2-alpha.3'])
@@ -85,9 +92,9 @@ describe('current and alpha native host windows', () => {
   })
 
   it('shards every discovered host after deduplicating channels', () => {
-    const registry = { versions: ['0.2.2-rc.1', '0.2.2-rc.2'], 'dist-tags': { latest: '0.2.2-rc.2', next: '0.2.2-rc.2' } }
+    const registry = { versions: ['0.3.0-rc.1', '0.3.0-rc.2'], 'dist-tags': { latest: '0.3.0-rc.2', next: '0.3.0-rc.2' } }
     const result = resolve(liveManifest(), ['--all', '--shards', '4'], registry)
-    expect(hosts(result)).toEqual([...Array(4).fill('0.2.2-rc.1'), ...Array(4).fill('0.2.2-rc.2')])
+    expect(hosts(result)).toEqual([...Array(4).fill('0.3.0-rc.1'), ...Array(4).fill('0.3.0-rc.2')])
     const rows = JSON.parse(result.stdout).matrix.include
     expect(new Set(rows.map((row: { 'dsh-version': string; 'shard-index': number }) => `${row['dsh-version']}/${row['shard-index']}`)).size).toBe(8)
   })

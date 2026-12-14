@@ -6,22 +6,22 @@
   "type": "module",
   "license": "MIT",
   "main": "lib/index.js",
-  "types": "lib/types/index.d.ts",
+  "types": "./lib/types/native.d.ts",
   "exports": {
     ".": {
-      "types": "./lib/types/index.d.ts",
+      "types": "./lib/types/native.d.ts",
       "default": "./lib/index.js"
     },
     "./client": {
-      "types": "./lib/types/client/index.d.ts",
+      "types": "./lib/types/client/host/native.d.ts",
       "default": "./lib/client.js"
     },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "engines": {
-    "node": ">=20",
-    "dsh": ">=0.2.2-rc.1 <0.2.3-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.3.0-0 <0.4.0-0"
   },
   "dsh": {
     "bundle": {
@@ -29,21 +29,22 @@
     },
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-client-runtime",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-chat",
-        "@deepseek-ai/dsh-client-ui-sidebar-right"
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-api-session-controller"
       ],
       "platform": "web"
     },
     "engines": {
-      "dsh": ">=0.2.2-rc.1 <0.2.3-0"
+      "dsh": ">=0.3.0-0 <0.4.0-0"
     }
   },
   "dshSupport": {
-    "minimum": "0.2.2-rc.1",
+    "series": "0.3",
     "verified": [
-      "0.2.2-rc.1"
+      "0.3.0-rc.1"
     ]
   },
   "files": [
@@ -68,11 +69,14 @@
     "pretest:mount": "pnpm build && pnpm pack",
     "check:arch": "node scripts/check-arch.mjs"
   },
+  "dependencies": {
+    "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.1"
+  },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.3.0-0 <0.4.0-0",
     "cordis": "^4.0.2",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "peerDependenciesMeta": {
     "cordis": {

@@ -1,9 +1,10 @@
+import { sidechatOf } from './sidechat.ts'
 import type { Context, ConversationSnapshot, ObservableSnapshot, SessionBinding, SessionFace, SessionReference, UiConversationLike } from './contracts.ts'
 
 export interface ContextEvent {
   type: string
   seq: number
-  data: { inherited?: boolean; turn?: number | null; commandId?: string; sourceCommandId?: string; source?: { kind?: string }; content?: readonly { type: string; text?: string }[]; message?: { content: readonly { type: string; text?: string }[] }; summary?: readonly { type: string; text?: string }[]; shadowedSeqs?: readonly number[] }
+  data: { inherited?: boolean; reason?: { kind?: string }; turn?: number | null; commandId?: string; sourceCommandId?: string; source?: { kind?: string }; content?: readonly { type: string; text?: string }[]; message?: { content: readonly { type: string; text?: string }[] }; summary?: readonly { type: string; text?: string }[]; shadowedSeqs?: readonly number[] }
   surfaceOp?: 'append' | { op: 'replace'; startSeq: number; endSeq: number }
 }
 export interface ContextEventWindow { entries: readonly { event: ContextEvent }[]; hasMore?: boolean }
@@ -22,6 +23,32 @@ export function unfinishedCompactionCut(session: SessionFace | undefined): numbe
   // command/done would otherwise look permanently pending in inherited history.
   const command = last.data.sourceCommandId === undefined ? undefined : entries.findLast(({ event }) => event.type === 'command/run' && event.data.commandId === last.data.sourceCommandId)?.event
   return (command?.seq ?? last.seq) - 1
+}
+
+// The specialized RPC cannot request a cut before an unfinished /compact.
+// The official controller still indexes any used origin=side child. Use the
+// precise-cut API only when we can rule out inherited task state. Otherwise
+// let the transaction settle and use the controller's task cleanup.
+export async function sidechatCut(session: SessionFace | undefined, signal?: AbortSignal): Promise<number | undefined> {
+  const cut = unfinishedCompactionCut(session)
+  const source = contextEventSource(session)
+  if (cut === undefined || !source) return undefined
+  const window = source.getSnapshot()
+  if (!window.hasMore && !window.entries.some(({ event }) => event.seq <= cut
+    && ['todo/write', 'plan/mode', 'goal/change'].includes(event.type))) return cut
+  await new Promise<void>((resolve, reject) => {
+    const done = () => {
+      off()
+      signal?.removeEventListener('abort', abort)
+    }
+    const abort = () => { done(); reject(new DOMException('side chat fork aborted', 'AbortError')) }
+    const off = source.subscribe(() => {
+      if (unfinishedCompactionCut(session) === undefined) { done(); resolve() }
+    })
+    if (signal?.aborted) abort()
+    else signal?.addEventListener('abort', abort, { once: true })
+  })
+  return undefined
 }
 
 /** Restore also appends end-seed, but only inherited=true records a fork cut.
@@ -201,5 +228,5 @@ export function chatSourceOf(ctx: Context, binding: SessionBinding | undefined):
 
 /** Retain the exact target generation on hosts that expose session ownership. */
 export function retainSession(ctx: Context, sessionId: string, signal?: AbortSignal): SessionReference | undefined {
-  return ctx.sessions.retain?.(sessionId, { source: 'dsh-sidenote', ...(signal === undefined ? {} : { signal }) })
+  return ctx.sessions.retain?.(sessionId, { source: 'dsh-sidenote', ...(sidechatOf(ctx) ? { facets: { conversation: true } } : {}), ...(signal === undefined ? {} : { signal }) })
 }
