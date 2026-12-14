@@ -39,6 +39,8 @@ Open DSH Web and click **Side** in the session header, or select a passage in a 
 
 Install on **DSH 0.3.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Full Web validation targets 0.3.0-rc.1. Version 0.3.0-alpha.1 passed basic checks. Pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](docs/compatibility_EN.md).
 
+The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-next. The published 0.8.13 package does not include this change.
+
 ## One task. Room to explore.
 
 ### Follow a question on the side
@@ -99,7 +101,7 @@ See the [user guide](docs/usage_EN.md) for controls, recovery behavior, and sele
 
 ## Compatibility and help
 
-Installation and verification are tracked separately. CI checks both ends of the verified range and probes new hosts regularly. See the [compatibility policy](docs/compatibility_EN.md).
+Installation and verification are tracked separately. CI checks the pinned core and both ends of the verified range and probes new hosts regularly. See the [compatibility policy](docs/compatibility_EN.md).
 
 Sidenote keeps its selection, side chat and reflow controls. It loads the official side chat service and takes over the matching UI while active. Disabling Sidenote restores any previously enabled official side chat UI and preserves the profile settings.
 

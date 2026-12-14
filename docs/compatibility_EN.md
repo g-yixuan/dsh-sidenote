@@ -2,15 +2,18 @@
 
 [中文](compatibility.md) · English
 
-Installation follows the host minor series. DSH and our discovery checks include prereleases in `>=0.3.0-0 <0.4.0-0`.
+DSH and our discovery checks include prereleases in the installation range `0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0`.
 
 | Installable | Full Web validation | Basic checks |
 |---|---|---|
 | 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
+| 0.2.3-alpha.4 (NEXT) | — | Controlled-model Web regression and macOS arm64 desktop test |
 
-Basic checks cover installation, forking, reflow and recovery in another browser. Desktop checks exercise the native flow and dedicated status service on the official macOS arm64 0.3.0-rc.1 build. Windows, Linux and community builds remain unverified.
+Basic checks cover installation, forking, reflow and recovery in another browser. The official macOS arm64 Desktop checks cover native flows and the dedicated status service on 0.3.0-rc.1.
 
-DSH 0.3 requires Node.js `^24.22.3 || >=26.13.1`. Version 0.2.3-alpha.4 remains unsupported. Upgrade to 0.3.x or use an older combination below.
+The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-next. The published 0.8.13 package does not include this change.
+
+Use Node.js `^24.22.3 || >=26.13.1`. On macOS arm64 the bundled NEXT CLI installed the source build. The desktop test used a controlled model to check side chats, first-send handoff, message isolation and approvals. Other 0.2.3 builds and the Windows and Linux desktop apps have not been runtime-tested.
 
 | Retired host | Installation to retain |
 |---|---|
@@ -53,7 +56,7 @@ Earlier 0.1 hosts pin 0.6.5 as listed above. This writes an exact profile depend
 
 Three layers enforce this policy:
 
-- **Repository** uses `dshSupport.series` for installation and `verified` for exact versions with full evidence. `node scripts/host-window.mjs` checks both engines and the UI primitives peer and outputs the CI matrix.
+- **Repository** uses `dshSupport.series` for the rolling installation range, `pinned` for individually checked versions and `verified` for exact versions with full evidence. `node scripts/host-window.mjs` checks both engines and the UI primitives peer and outputs the CI matrix.
 - **npm:** retain historical packages and point `latest` at the current plugin release. Dist-tags are aliases, not host-aware selection; old packages need neither removal nor a new name.
 - **DSH installer/market:** enforce the declared range. The 0.2.1 market can select compatible releases from a complete index. Direct CLI installation rejects incompatible targets or restores the prior installation, without promising to search all historical npm versions. Automatic fallback on earlier installers is unverified.
 
@@ -79,7 +82,7 @@ Reports download only on request and are never uploaded automatically. They cont
 
 ## Validation and rolling admission
 
-Every PR runs `ci` and checks both ends of the verified list. See the [maintenance guide](maintaining_EN.md) for the `host-compatibility` gate.
+Every PR runs `ci` and checks every pinned core and both ends of the verified list. See the [maintenance guide](maintaining_EN.md) for the `host-compatibility` gate.
 
 Daily checks discover new hosts from npm versions and latest, next and alpha tags. Weekly checks cover all published versions in range. Unverified versions are installable. Resolve any incompatibility or narrow the range explicitly by PR.
 

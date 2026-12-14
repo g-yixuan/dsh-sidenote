@@ -43,6 +43,7 @@ export function apply(ctx) {
       const lastHuman = options.messages.findLastIndex(message => message.role === 'user' && message.source?.kind === 'user')
       const hasToolResult = options.messages.slice(lastHuman + 1).some(message => message.source?.kind === 'tool')
       let call
+      if (!hasToolResult && text.includes('[e2e:side-todo]')) call = { name: 'todo_write', arguments: { todos: [{ content: 'Keep this task on the main thread', status: 'pending' }] } }
       if (!hasToolResult && text.includes('[e2e:question]')) call = { name: 'ask_user_question', arguments: { questions: [{ id: 'layout', question: 'Which native layout should we use?', options: [{ label: 'Compact', description: 'Keep the narrow sidebar' }, { label: 'Spacious', description: 'Use more space' }] }] } }
       if (!hasToolResult && text.includes('[e2e:approval]')) call = { name: 'bash', arguments: { description: 'Write isolated E2E marker', command: "printf 'approved native side tool\\n' > ../approval-target.txt", sandbox_permissions: 'danger-full-access', justification: 'Create only the isolated E2E marker after explicit approval.' } }
       if (!hasToolResult && text.includes('[e2e:long-tool]')) call = { name: 'read', arguments: { file_path: 'long-tool.txt' } }

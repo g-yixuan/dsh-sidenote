@@ -41,4 +41,4 @@ A manual workflow run only builds, validates, and performs a dry-run. Publishing
 
 ## Compatibility-window changes
 
-Before releasing, run `node scripts/host-window.mjs` to check the minor range, verified hosts and all three installation declarations. Confirm the ruleset and require passing boundary jobs, `ci` and `host-compatibility`. Record exact versions as verified only after full functional, relevant real-model and visible browser checks. Provide exact pins for retired series.
+Before releasing, run `node scripts/host-window.mjs` to check the minor range, pinned cores, verified hosts and all three installation declarations. Confirm the ruleset and require passing boundary jobs, `ci` and `host-compatibility`. Record exact versions as verified only after full functional, relevant real-model and visible browser checks. Provide exact pins for retired series.

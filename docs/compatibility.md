@@ -2,15 +2,18 @@
 
 [English](compatibility_EN.md) · 中文
 
-主线按宿主次版本开放安装，当前范围为 `>=0.3.0-0 <0.4.0-0`。DSH 安装器和巡检都包含预发布版本。
+当前安装范围为 `0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0`。DSH 安装器和巡检都包含预发布版本。
 
 | 允许安装 | 完整 Web 验收 | 基础验证 |
 |---|---|---|
 | 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
+| 0.2.3-alpha.4（NEXT） | — | Web 受控模型回归、macOS arm64 桌面实测 |
 
-基础检查覆盖真实安装、分叉、问答回流和跨浏览器找回。Desktop 在官方 macOS arm64 0.3.0-rc.1 上验证原生流程和独立状态服务。未覆盖 Windows、Linux 及社区构建。
+基础检查覆盖真实安装、分叉、问答回流和跨浏览器找回。官方 Desktop 在 macOS arm64 0.3.0-rc.1 上验证原生流程和独立状态服务。
 
-DSH 0.3 需要 Node.js `^24.22.3 || >=26.13.1`。0.2.3-alpha.4 未获准入，请升级到 0.3.x 或使用下表中的旧版组合。
+源码另行适配 DSH NEXT 2.0.26-next 内置的 `0.2.3-alpha.4`，仅限该精确版本。npm 上的 0.8.13 不含这项适配。
+
+使用 Node.js `^24.22.3 || >=26.13.1`。在 macOS arm64 上，NEXT 的内置 CLI 已实装源码包，桌面端用受控模型检查了侧聊、首问切换、消息隔离和审批。其他 0.2.3 构建、Windows 和 Linux 桌面端未做运行验证。
 
 | 窗口外宿主 | 停留方式 |
 |---|---|
@@ -53,7 +56,7 @@ dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 
 机制分三层：
 
-- **仓库**通过 `dshSupport.series` 声明安装系列，`verified` 只保存有完整证据的版本。`node scripts/host-window.mjs` 核对两处 engines 和 UI primitives peer，并生成精确矩阵。
+- **仓库**通过 `dshSupport.series` 声明安装系列，`pinned` 另列逐一检查的精确版本，`verified` 只保存有完整证据的版本。`node scripts/host-window.mjs` 核对两处 engines 和 UI primitives peer，并生成精确矩阵。
 - **npm**保留旧包，`latest` 指向当前插件发行版。dist-tag 是版本别名，不按宿主自动选择，不需要下架旧包或另建包名。
 - **DSH 安装器／市场**执行包中声明的范围。0.2.1 市场可从完整索引筛选兼容发行版；CLI 直接安装不兼容目标会拒绝或恢复旧安装，不承诺遍历 npm 全部历史版本。更早安装器的自动回退不作保证。
 
@@ -79,7 +82,7 @@ dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 
 ## 验收与滚动准入
 
-每个 PR 运行 `ci` 和已验证清单两端的宿主检查，由 `host-compatibility` 汇总。详见[维护流程](maintaining.md)。
+每个 PR 运行 `ci` 和所有单独指定的内核、已验证清单两端的宿主检查，由 `host-compatibility` 汇总。详见[维护流程](maintaining.md)。
 
 每日巡检按 npm 的 latest、next、alpha 标签和已发布版本发现新增宿主，每周检查范围内全部版本。未验证的版本允许安装，遇到不兼容时经 PR 修复或明确收窄范围。
 

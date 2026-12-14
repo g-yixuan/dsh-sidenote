@@ -119,6 +119,7 @@ it('控制器启动失败会撤下本次客户端，配置保持原样', async (
     const update = vi.fn(async () => {})
     await expect(apply({
       ...h.ctx, fiber: { entry: { options: original, disabled: false, update } },
+      sessionProjections: { getProjections: vi.fn(), snapshot: vi.fn() }, agents: { create: vi.fn() }, extend: vi.fn(),
       typert: { register() {} }, plugin: async () => { throw new Error('activation failed') },
     })).rejects.toThrow('activation failed')
     expect(update).toHaveBeenCalledWith({ ...original, disabled: true }, true)

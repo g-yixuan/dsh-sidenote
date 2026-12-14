@@ -39,6 +39,8 @@ dsh plugin --profile web add dsh-sidenote
 
 支持安装到 **DSH 0.3.x**，含 alpha、beta、RC 和正式版。需 Node.js `^24.22.3 || >=26.13.1`。Web 全量验收基线为 0.3.0-rc.1，0.3.0-alpha.1 通过基础检查。DSH 0.2.2 请固定 `dsh-sidenote@0.8.12`，0.2.1 固定 `0.8.2`。详见[兼容政策](docs/compatibility.md)。
 
+源码另行适配 DSH NEXT 2.0.26-next 内置的 `0.2.3-alpha.4`，仅限该精确版本。npm 上的 0.8.13 不含这项适配。
+
 ## 一个任务，容得下更多思路
 
 ### 有疑问，在旁边聊透
@@ -99,7 +101,7 @@ dsh plugin --profile web add dsh-sidenote
 
 ## 兼容与帮助
 
-安装范围和已验证版本分别记录。日常 CI 检查已验证范围的两个端点，定期检查新增宿主。详见[兼容政策](docs/compatibility.md)。
+安装范围和已验证版本分别记录。日常 CI 检查单独指定的内核和已验证范围的两个端点，定期检查新增宿主。详见[兼容政策](docs/compatibility.md)。
 
 启用 Sidenote 后，划选、侧聊和回流沿用 Sidenote 的交互。插件加载官方侧聊服务，临时接管官方侧聊入口，保留原配置。停用后，原先启用的官方侧聊可恢复。
 
