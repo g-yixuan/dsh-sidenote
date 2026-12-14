@@ -15,13 +15,13 @@ async function sideMenu(page: Page) {
   await page.getByRole('option', { name: /^side /i }).click()
 }
 async function twoChats(page: Page) {
-  await freshParent(page)
+  const parent = await freshParent(page)
   const a = await openSideChat(page), tabA = await tabIdOf(sideChatOf(page))
   await sideMenu(page)
   await page.getByRole('button', { name: /^(New side chat|新建侧边聊天)/ }).click()
   await expect(sideChatOf(page)).not.toHaveAttribute('data-sidenote-chat-session', a)
   await expect(inputOf(sideChatOf(page))).toBeVisible()
-  return { a, tabA, b: (await sideChatOf(page).getAttribute('data-sidenote-chat-session'))! }
+  return { parent, a, tabA, b: (await sideChatOf(page).getAttribute('data-sidenote-chat-session'))! }
 }
 
 for (const oldMetadata of [false, true]) test(`multiple lifecycle: refresh recognizes unvisited tabs (old metadata=${oldMetadata})`, async ({ page }) => {
@@ -44,7 +44,7 @@ for (const oldMetadata of [false, true]) test(`multiple lifecycle: refresh recog
 })
 
 test('multiple lifecycle: closing an unvisited restored tab releases its metadata', async ({ page }) => {
-  const { a, b, tabA } = await twoChats(page)
+  const { a, b, tabA, parent } = await twoChats(page)
   await page.reload()
   await expect(sideChatOf(page)).toHaveAttribute('data-sidenote-chat-session', b)
   // No earlier pagehide entry: closing must record even a body never visited.
@@ -52,7 +52,7 @@ test('multiple lifecycle: closing an unvisited restored tab releases its metadat
     for (const store of [localStorage, sessionStorage]) for (const key of Object.keys(store)) {
       if (key === 'dsh-sidenote:closed-side:v1:' + parent || key.startsWith('dsh-sidenote:closed-side:v2:' + encodeURIComponent(parent) + ':')) store.removeItem(key)
     }
-  }, await mainOf(page).getAttribute('data-conversation-session'))
+  }, parent)
   await tabOf(page, tabA).hover()
   await tabOf(page, tabA).getByRole('button', { name: /^(Close|关闭)$/ }).click()
   await expect(tabOf(page, tabA)).toHaveCount(0)

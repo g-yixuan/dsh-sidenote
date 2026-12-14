@@ -39,7 +39,6 @@ test('native service preserves annotation-only questions and restores the same c
   const fresh = await browser.newPage()
   try {
     await prepareSeedPage(fresh)
-    await fresh.locator(parentRow).click()
     await expect(fresh.locator(`[data-row-key="session:${child}"]`)).toHaveCount(0)
     const mainInput = fresh.locator(`[data-conversation-session="${parent}"] [data-composer-input]`)
     await mainInput.fill('/side')
