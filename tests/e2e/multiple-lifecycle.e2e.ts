@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openSeedSession, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf } from './journey'
+import { freshParent, openSeedSession, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf } from './journey'
 
 test.beforeAll(registerSeedWorkspace)
 test.afterEach(async ({ page }, info) => { await page.screenshot({ path: info.outputPath('multiple-lifecycle.png') }) })
@@ -15,7 +15,7 @@ async function sideMenu(page: Page) {
   await page.getByRole('option', { name: /^side /i }).click()
 }
 async function twoChats(page: Page) {
-  await prepareSeedPage(page)
+  await freshParent(page)
   const a = await openSideChat(page), tabA = await tabIdOf(sideChatOf(page))
   await sideMenu(page)
   await page.getByRole('button', { name: /^(New side chat|新建侧边聊天)/ }).click()
@@ -52,7 +52,7 @@ test('multiple lifecycle: closing an unvisited restored tab releases its metadat
     for (const store of [localStorage, sessionStorage]) for (const key of Object.keys(store)) {
       if (key === 'dsh-sidenote:closed-side:v1:' + parent || key.startsWith('dsh-sidenote:closed-side:v2:' + encodeURIComponent(parent) + ':')) store.removeItem(key)
     }
-  }, process.env.DSH_E2E_SEED_SESSION!)
+  }, await mainOf(page).getAttribute('data-conversation-session'))
   await tabOf(page, tabA).hover()
   await tabOf(page, tabA).getByRole('button', { name: /^(Close|关闭)$/ }).click()
   await expect(tabOf(page, tabA)).toHaveCount(0)
@@ -121,13 +121,7 @@ test('multiple lifecycle: Alt-S follows focus between split side composers and t
 })
 
 test('side history: retains more than five, searches, confirms removal and reopens the original child', async ({ page }) => {
-  await prepareSeedPage(page)
-  // A fresh browser still sees siblings indexed by previous tests on the same source.
-  if (process.env.DSH_E2E_NATIVE) {
-    const original = await mainOf(page).getAttribute('data-conversation-session')
-    await page.getByRole('button', { name: /^(Branch into a new conversation|在新对话中分支)$/ }).first().click()
-    await expect(mainOf(page)).not.toHaveAttribute('data-conversation-session', original!)
-  }
+  await freshParent(page)
   const children: string[] = []
   const names = ['History algebra', 'History biology', 'History chemistry', 'History design', 'History engine', 'History frames', 'History graph', 'History horizon', 'History interval', 'History junction']
   for (const topic of names) {
@@ -267,7 +261,7 @@ test('side history: retains more than five, searches, confirms removal and reope
 })
 
 test('side history: a failed write preserves the entry and switching sessions discards confirmation', async ({ page }) => {
-  await prepareSeedPage(page)
+  const parent = await freshParent(page)
   const child = await openSideChat(page)
   const tab = tabOf(page, await tabIdOf(sideChatOf(page)))
   await tab.hover()
@@ -294,7 +288,8 @@ test('side history: a failed write preserves the entry and switching sessions di
   await expect(confirm).toBeVisible()
   await page.getByRole('button', { name: /^(New chat|New session|New conversation|新会话|新对话)$/ }).first().click()
   await expect(menu).toHaveCount(0)
-  await openSeedSession(page)
+  await page.locator(`[data-row-key="session:${parent}"]`).click()
+  await expect(mainOf(page)).toHaveAttribute('data-conversation-session', parent)
   await expect(menu).toHaveCount(0)
   await sideMenu(page)
   await expect(confirm).toHaveCount(0)

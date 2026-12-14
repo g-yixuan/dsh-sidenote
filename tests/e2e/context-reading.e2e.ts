@@ -145,11 +145,12 @@ for (const imageOnly of [false, true]) test(`context expansion targets ${imageOn
     await openSideChat(page)
     const side = sideChatOf(page)
     await expect(side.locator('[data-sidenote-main-context]')).toContainText(/Updates on first send|发送时更新/)
-    await expect(side.locator('[data-sidenote-context-increment]')).toHaveCount(imageOnly ? 1 : 0)
-    // Image-only input is real progress too; only a genuinely empty suffix
-    // should fall back to the latest inherited reply.
-    const latest = imageOnly ? side.locator('[data-sidenote-context-increment] img')
-      : side.locator('[data-sidenote-context-history] [data-context-kind="reply"]').last()
+    // The native fork already contains the committed image, even during
+    // generation. Render it once in history and scroll to that last question.
+    await expect(side.locator('[data-sidenote-context-increment]')).toHaveCount(0)
+    const history = side.locator('[data-sidenote-context-history]')
+    const latest = imageOnly ? history.locator('[data-context-kind="request"] img').last()
+      : history.locator('[data-context-kind="reply"]').last()
     if (imageOnly) await expect.poll(() => latest.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     await expect.poll(() => endIsVisible(latest)).toBe(true)
     const toggle = side.locator('[data-sidenote-main-context] > button')

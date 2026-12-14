@@ -1,4 +1,4 @@
-// The current RC/release series and one optional alpha series pin exact evidence.
+// Match DSH prerelease semantics. Installation eligibility is independent of exact CI evidence.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import semver from 'semver'
@@ -10,31 +10,50 @@ const shards = shardOption === -1 ? 1 : Number(args.splice(shardOption, 2)[1])
 assert(Number.isSafeInteger(shards) && shards > 0, '--shards must be a positive integer')
 const support = manifest.dshSupport
 assert(support && typeof support === 'object', 'Missing dshSupport series window')
-assert.deepEqual(Object.keys(support).sort(), support.alpha === undefined ? ['minimum', 'verified'] : ['alpha', 'minimum', 'verified'], 'Expected the current series and at most one alpha series')
-const releaseVersion = version => typeof version === 'string' && semver.valid(version) === version && (semver.prerelease(version) === null || /^\d+\.\d+\.\d+-(?:rc|alpha)\.\d+$/.test(version))
-const series = [{ minimum: support.minimum, verified: support.verified }, ...(support.alpha === undefined ? [] : [support.alpha])]
-const range = series.map((entry, index) => {
-  assert(entry && typeof entry === 'object', 'Missing series window')
-  assert.deepEqual(Object.keys(entry).sort(), ['minimum', 'verified'], 'Series must contain minimum and verified versions')
-  assert(releaseVersion(entry.minimum), 'Minimum must be an exact alpha, RC or release')
-  const minimum = semver.parse(entry.minimum)
-  const alpha = index === 1
-  assert(alpha ? minimum.prerelease[0] === 'alpha' : minimum.prerelease[0] !== 'alpha', 'Minimum must match its series channel')
-  if (alpha) assert(semver.gt(entry.minimum, support.minimum), 'Alpha must belong to a newer base-version series')
-  const upper = alpha ? `${minimum.major}.${minimum.minor}.${minimum.patch}-beta` : `${minimum.major}.${minimum.minor}.${minimum.patch + 1}-0`
-  const window = `>=${entry.minimum} <${upper}`
-  assert(Array.isArray(entry.verified) && entry.verified[0] === entry.minimum, 'Verification must start at the minimum')
-  assert(entry.verified.every(version => releaseVersion(version) && semver.satisfies(version, window)), 'Verified hosts must belong to their series')
-  assert(entry.verified.every((version, i) => i === 0 || semver.gt(version, entry.verified[i - 1])), 'Verified hosts must be unique and sorted')
-  return window
-}).join(' || ')
+function windows(support) {
+  if (support.series !== undefined) {
+    assert.deepEqual(Object.keys(support).sort(), ['series', 'verified'])
+    const { series, verified } = support
+    const base = `${series}.0`
+    const minimum = `${base}-0`
+    assert(typeof series === 'string' && semver.valid(minimum) === minimum, 'Expected a major.minor series')
+    const window = `>=${minimum} <${semver.inc(base, 'minor')}-0`
+    assert(Array.isArray(verified) && verified.length > 0, 'Missing verified host')
+    assert(verified.every((v, i) => typeof v === 'string' && semver.valid(v) === v && satisfies(v, window)
+      && (i === 0 || semver.gt(v, verified[i - 1]))), 'Expected sorted, unique, in-series host versions')
+    return [{ minimum, verified, window }]
+  }
+  // Historical package manifests used separate RC and alpha windows.
+  assert.deepEqual(Object.keys(support).sort(), support.alpha === undefined ? ['minimum', 'verified'] : ['alpha', 'minimum', 'verified'], 'Expected the current series and at most one alpha series')
+  const releaseVersion = version => typeof version === 'string' && semver.valid(version) === version && (semver.prerelease(version) === null || /^\d+\.\d+\.\d+-(?:rc|alpha)\.\d+$/.test(version))
+  const series = [{ minimum: support.minimum, verified: support.verified }, ...(support.alpha === undefined ? [] : [support.alpha])]
+  return series.map((entry, index) => {
+    assert(entry && typeof entry === 'object', 'Missing series window')
+    assert.deepEqual(Object.keys(entry).sort(), ['minimum', 'verified'], 'Series must contain minimum and verified versions')
+    assert(releaseVersion(entry.minimum), 'Minimum must be an exact alpha, RC or release')
+    const minimum = semver.parse(entry.minimum)
+    const alpha = index === 1
+    assert(alpha ? minimum.prerelease[0] === 'alpha' : minimum.prerelease[0] !== 'alpha', 'Minimum must match its series channel')
+    if (alpha) assert(semver.gt(entry.minimum, support.minimum), 'Alpha must belong to a newer base-version series')
+    const upper = alpha ? `${minimum.major}.${minimum.minor}.${minimum.patch}-beta` : `${minimum.major}.${minimum.minor}.${minimum.patch + 1}-0`
+    const window = `>=${entry.minimum} <${upper}`
+    assert(Array.isArray(entry.verified) && entry.verified[0] === entry.minimum, 'Verification must start at the minimum')
+    assert(entry.verified.every(version => releaseVersion(version) && semver.satisfies(version, window)), 'Verified hosts must belong to their series')
+    assert(entry.verified.every((version, i) => i === 0 || semver.gt(version, entry.verified[i - 1])), 'Verified hosts must be unique and sorted')
+    return { ...entry, window }
+  })
+}
+
+const satisfies = (version, window) => semver.satisfies(version, window, { includePrerelease: true })
+const series = windows(support)
+const range = series.map(entry => entry.window).join(' || ')
 assert.equal(manifest.engines?.dsh, range, 'engines.dsh differs from the series window')
 assert.equal(manifest.dsh?.engines?.dsh, range, 'dsh.engines.dsh differs from the series window')
 assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-client-ui-primitives'], range, 'UI primitives peer differs from the series window')
 assert(!manifest.peerDependencies?.['dsh-better-sidebar'], 'Native hosts must not require better-sidebar')
 
 const verified = new Set(series.flatMap(entry => entry.verified))
-const eligible = version => releaseVersion(version) && semver.satisfies(version, range)
+const eligible = version => typeof version === 'string' && semver.valid(version) === version && satisfies(version, range)
 const matrix = versions => ({
   include: [...new Set(versions)].sort(semver.compare).flatMap(version => Array.from({ length: shards }, (_, index) => ({
     'dsh-version': version, 'bs-version': 'none', 'shard-index': index + 1, 'shard-total': shards,
@@ -51,7 +70,7 @@ if (mode === '--candidate') {
   assert(Array.isArray(registry.versions) && registry['dist-tags']?.latest, 'Incomplete npm host inventory')
   const published = registry.versions.filter(eligible).sort(semver.compare)
   for (const version of verified) assert(published.includes(version), `Verified host missing from registry: ${version}`)
-  const latest = series.map(entry => published.findLast(version => semver.coerce(version).version === semver.coerce(entry.minimum).version))
+  const latest = series.map(entry => published.findLast(version => satisfies(version, entry.window)))
   const channels = ['latest', 'next', 'alpha'].flatMap(channel => {
     const version = registry['dist-tags'][channel]
     return version ? [{
@@ -59,12 +78,12 @@ if (mode === '--candidate') {
       version,
       eligible: eligible(version),
       verified: verified.has(version),
-      olderThanMinimum: semver.valid(version) !== null && semver.lt(version, support.minimum),
+      olderThanMinimum: semver.valid(version) !== null && semver.lt(version, series[0].minimum),
     }] : []
   })
   const targets = all ? published : published.filter(version => !verified.has(version) || latest.includes(version) || channels.some(channel => channel.version === version))
   console.log(JSON.stringify({ channels, unverified: published.filter(version => !verified.has(version)), matrix: matrix(targets) }))
 } else {
   assert(mode === undefined, `Unknown option: ${mode}`)
-  console.log(JSON.stringify(matrix(all ? [...verified] : series.flatMap(entry => [entry.minimum, entry.verified.at(-1)]))))
+  console.log(JSON.stringify(matrix(all ? [...verified] : series.flatMap(entry => [entry.verified[0], entry.verified.at(-1)]))))
 }

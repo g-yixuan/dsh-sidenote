@@ -150,13 +150,11 @@ for (const withImage of [false, true]) test(`busy fork keeps the parent running 
   const first = userMessagesOf(child).find(text => text.includes('first accepted busy fork question'))!
   expect(first.match(/<mainline-progress-snapshot /g)).toHaveLength(1)
   const busyPrompt = 'main is still executing the busy fork request [e2e:hold]'
-  if (process.env.DSH_E2E_NATIVE) {
-    const events = sessionEventsOf(child)
-    const marker = events.findLast(e => e.type === 'session/end-seed' && e.data.inherited)!
-    const question = events.findLast(e => e.type === 'user/message' && e.seq < marker.seq)!
-    expect(question.data.content).toContainEqual(expect.objectContaining({ text: busyPrompt }))
-    expect(first).not.toContain(busyPrompt)
-  } else expect(first).toContain(busyPrompt)
+  const events = sessionEventsOf(child)
+  const marker = events.findLast(e => e.type === 'session/end-seed' && e.data.inherited)!
+  const question = events.findLast(e => e.type === 'user/message' && e.seq < marker.seq)!
+  expect(question.data.content).toContainEqual(expect.objectContaining({ text: busyPrompt }))
+  expect(first).not.toContain(busyPrompt)
   expect(first).toContain('<note>busy fork annotation</note>')
   if (withImage) {
     expect(userMessageContentsOf(child).find(content => content.some(block => block.text?.includes('first accepted busy fork question')))?.some(block => block.type === 'image')).toBe(true)
@@ -196,7 +194,7 @@ test('busy fork after repeated steering keeps side messages and answers outside 
   }
   await expect.poll(() => sessionEventsOf(mainId).filter(event => event.seq > before && event.type === 'tool/result').length).toBe(3)
   expect(sessionEventsOf(mainId).filter(event => event.seq > before && event.type === 'turn/start')).toHaveLength(1)
-  let child = await openSideChat(page)
+  const child = await openSideChat(page)
   const side = sideChatOf(page)
   const context = side.locator('[data-sidenote-main-context]')
   await context.locator(':scope > button').click()
@@ -209,13 +207,8 @@ test('busy fork after repeated steering keeps side messages and answers outside 
   await side.locator('[data-composer-input]').press('Enter')
   try {
     // A native side fork already includes all three persisted inputs.
-    if (process.env.DSH_E2E_NATIVE) {
-      await expect(side).toHaveAttribute('data-sidenote-chat-session', child)
-      expect(userMessagesOf(child).join('\n')).toContain('Steering update 2')
-    } else {
-      await expect(side).not.toHaveAttribute('data-sidenote-chat-session', child)
-      child = (await side.getAttribute('data-sidenote-chat-session'))!
-    }
+    await expect(side).toHaveAttribute('data-sidenote-chat-session', child)
+    expect(userMessagesOf(child).join('\n')).toContain('Steering update 2')
     const echo = side.locator('[data-submission-echo]')
     const sendingDraft = side.locator('[data-composer-input][contenteditable="false"]')
     // Alpha publishes the native echo after Host acceptance and retains a

@@ -2,20 +2,19 @@
 
 [English](compatibility_EN.md) · 中文
 
-当前开发主线维护 **当前 RC／正式版系列，可额外维护一个经过验收准入的 alpha 系列**，共用宿主原生 Conversation。系列指去掉预发布后缀后的完整版本，例如 `0.2.1`。当前系列从最低兼容 RC 开始覆盖后续 RC 和正式版，alpha 系列从最低兼容 alpha 开始覆盖后续 alpha。
+主线按宿主次版本开放安装，当前范围为 `>=0.3.0-0 <0.4.0-0`。DSH 安装器和巡检都包含预发布版本。
 
-安装范围与验收证据分别记录。`package.json` 的 `dshSupport` 保存当前系列的 `minimum` 和排序后的 `verified` 清单，可选 `alpha` 保存额外 alpha 系列的同类记录。日常 PR 验收每个系列的最低版与最新已验证版，重复项合并；定期 canary 覆盖中间版本和新增版本。未来 RC 和 alpha 可以先安装，验证记录按实际运行证据更新。
+| 允许安装 | 完整 Web 验收 | 基础验证 |
+|---|---|---|
+| 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
 
-| 系列 | 最低兼容版本 | 已验证的精确版本 | 日常 PR 必需宿主 |
-|---|---|---|---|
-| 当前 RC／正式版：0.2.2 | 0.2.2-rc.1 | rc.1 | 0.2.2-rc.1 |
+基础检查覆盖真实安装、分叉、问答回流和跨浏览器找回。Desktop 在官方 macOS arm64 0.3.0-rc.1 上验证原生流程和独立状态服务。未覆盖 Windows、Linux 及社区构建。
 
-上表为 Web 完整验收窗口。日常 PR 另要求官方 macOS arm64 Desktop 0.2.2-rc.3 和 rc.5 的关键流程，以及 rc.3 的独立状态服务场景；定时巡检覆盖官方 stable/nightly 中新增的窗口内版本。详见[维护流程](maintaining.md)。Desktop 冒烟不等于该版本获得 Web 全量验收，也不代表 Windows、Linux 或社区构建已经验证。
-
-0.2.2 范围从插件 0.8.3 起生效。0.8.2 包声明为 `>=0.2.1-rc.2 <0.2.2-0`，公开安装以对应 Release 和 npm 包为准。DSH 0.2.2 需要 Node.js 24.9 或更新版本。额外 alpha 系列经完整验收后另行准入。
+DSH 0.3 需要 Node.js `^24.22.3 || >=26.13.1`。0.2.3-alpha.4 未获准入，请升级到 0.3.x 或使用下表中的旧版组合。
 
 | 窗口外宿主 | 停留方式 |
 |---|---|
+| DSH 0.2.2（rc.1 起） | 固定 dsh-sidenote 0.8.12 |
 | DSH 0.2.1（rc.2 起） | 固定 dsh-sidenote 0.8.2 |
 | DSH 0.2.0-rc.2 | 固定 dsh-sidenote 0.7.6 |
 | DSH 0.1.7-rc.2 / 0.1.5-rc.2，不装 BS | 固定 dsh-sidenote 0.6.5 |
@@ -26,40 +25,39 @@
 
 窗口外不再在当前主线保留独立聊天界面，不跑每个 PR 的旧宿主矩阵，也不回补新功能或常规修复。历史 npm 包与 Release 保留；重大问题单独决定补丁范围，不为每个宿主建立长期维护分支。
 
-## 原生侧聊候选包
+## 原生侧聊
 
-开发分支另行生成仅用于 DSH `0.3.0-rc.1` 的私有测试包。使用宿主要求的 Node.js `^24.22.3 || >=26.13.1`。常规 `pnpm pack` 和已发布版本的兼容窗口保持不变。候选包不启用官方侧聊界面，Sidenote 在加载期间临时接管其入口，内部依赖同版控制器。宿主处理侧聊身份、继承、主线索引和空分支归档。Sidenote 负责菜单、批注、上下文与回流，没有共存开关。
+启用 Sidenote 后，划选、侧聊和回流沿用 Sidenote 的交互。插件加载官方侧聊服务，临时接管官方侧聊入口，保留原配置。停用后，原先启用的官方侧聊可恢复。
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm pack:native
-DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:native
-DSH_E2E_SIDECHAT_ORDER=last DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:native
+pnpm build && pnpm pack
+DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount
+DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount --smoke
 ```
 
-`pnpm pack:native` 输出在 `lib/native/`，沿用源码版本号，不能用于发布。测试命令在临时环境真实安装两个包，默认先装官方，`last` 表示后装官方。测试会重启临时宿主、卸载并重新安装 Sidenote。请保留隔离目录默认值。需要使用 Edge 时设置 `DSH_E2E_BROWSER_CHANNEL=msedge`。
+测试通过 CLI 在隔离环境安装、卸载和重装。默认先装官方侧聊，`last` 反转安装顺序。可设置 `DSH_E2E_BROWSER_CHANNEL=msedge`。
 
-主线正在独立执行 `/compact` 时，若能确认没有继承任务状态，候选包在压缩命令前按明确位置创建原生侧聊，仍由官方服务记录历史。历史窗口不完整或已有任务状态时，等待压缩完成再创建。
+主线正在独立执行 `/compact` 时，若能确认没有继承任务状态，Sidenote在压缩命令前按明确位置创建原生侧聊，仍由官方服务记录历史。历史窗口不完整或已有任务状态时，等待压缩完成再创建。
 
 使用过的新侧聊通过来源会话的索引找回。浏览器内手动移除仅隐藏该条本地记录。旧浏览器记录仍可读取，旧普通分叉无法自动补齐其他设备的历史索引。卸载后，原先启用的官方客户端可以从来源会话重开已登记的侧聊，部分历史消息可能直接显示 Sidenote 的 XML。默认只读提示不会隔离共享工作区。官方模块和加载接口处于实验阶段，后续版本需要重新验收。
 
 ## 旧用户如何停留
 
-在 DSH 0.2.1 上固定最后兼容版：
+DSH 0.2.2（rc.1 起）请固定最后兼容版本。
 
 ```bash
-dsh plugin --profile web add --save-exact dsh-sidenote@0.8.2
+dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 ```
 
 更早的 0.1 宿主按上表固定 0.6.5。这会在 profile 写入精确依赖，避免按宽泛依赖范围跨过兼容边界。升级到窗口内宿主后，再安装该宿主兼容的新版插件。
 
 机制分三层：
 
-- **仓库**以 `dshSupport` 记录系列下限与已验证版本。`node scripts/host-window.mjs` 校验两处 DSH engines、UI primitives peer 与系列范围一致，并生成精确 CI 矩阵；`--all` 输出全部已验证版本。主线范围为 `>=0.2.2-rc.1 <0.2.3-0`，限定当前 0.2.2 RC／正式版系列。0.2.0 的校验依赖 DSH peer，只写根 engines 不足以拦截它。
+- **仓库**通过 `dshSupport.series` 声明安装系列，`verified` 只保存有完整证据的版本。`node scripts/host-window.mjs` 核对两处 engines 和 UI primitives peer，并生成精确矩阵。
 - **npm**保留旧包，`latest` 指向当前插件发行版。dist-tag 是版本别名，不按宿主自动选择，不需要下架旧包或另建包名。
 - **DSH 安装器／市场**执行包中声明的范围。0.2.1 市场可从完整索引筛选兼容发行版；CLI 直接安装不兼容目标会拒绝或恢复旧安装，不承诺遍历 npm 全部历史版本。更早安装器的自动回退不作保证。
 
-新增 alpha 系列和滚动当前系列都需要完成完整功能、相关真实模型及可见浏览器验收，再通过 PR 更新清单、三处范围和双语指南，并随插件发布生效。新增 alpha 后，原 RC 系列继续维护。alpha 对应系列进入 RC／正式版时，通过当前系列滚动准入，移除对应 alpha 窗口，并为退出的原系列记录最后兼容插件和精确安装命令。后续新的 alpha 系列独立验收准入。日常功能 PR 保持包版本，版本变更走独立发布 PR。
+跨次版本调整需通过 PR 同步三处范围、测试及双语指南。正式包发布后，旧系列固定最后兼容版本。
 
 ## 原生聊天复用
 
@@ -81,17 +79,17 @@ dsh plugin --profile web add --save-exact dsh-sidenote@0.8.2
 
 ## 验收与滚动准入
 
-每个相关 PR 运行 `ci`、当前系列和 alpha 系列各自最低版与最新已验证版的全部 `plugin-mount` 任务，以及固定 `host-compatibility` 汇总。失败、取消或跳过均不放行；required checks 仍为 ci + host-compatibility。窗口滚动不改变检查名，门槛结构变化时同步并回读实际 ruleset。
+每个 PR 运行 `ci` 和已验证清单两端的宿主检查，由 `host-compatibility` 汇总。详见[维护流程](maintaining.md)。
 
-每日 canary 一次读取 npm 的版本清单和 latest／next／alpha 标签，按相同安装范围筛选候选，去重后对每个尚未记入 `verified` 的已发布版本、每个系列的最新已发布版及窗口内通道目标运行完整 journey。两次探测之间被新标签替代的 RC 和 alpha 也会纳入。每周一及手动启用 host-canary 时，回归窗口内全部已发布版本，包括中间版本。低于当前最低版本的旧通道保留在报告中，按历史兼容表处理。其他窗口外通道或 alpha 系列进入 beta／RC 时，保存候选并明确失败提示准入，同时继续验证窗口内宿主；缺少 next 或 alpha 可跳过。
+每日巡检按 npm 的 latest、next、alpha 标签和已发布版本发现新增宿主，每周检查范围内全部版本。未验证的版本允许安装，遇到不兼容时经 PR 修复或明确收窄范围。
 
 每组使用官方安装通道、隔离 DSH_HOME、实际组件版本与当前构建摘要。受控模型验证队列、停止、拒绝、恢复及主侧隔离；官方 Flash lane 单独验证外部模型和真实工具执行。报告区分消息接受与模型回答成功。新版本通过完整功能、相关真实模型及可见浏览器验证后，通过 PR 写入 `verified`；canary 不自动写验收记录、不发布插件、不升级用户环境，也不属于每条 PR 的必需门槛。
 
-同系列未来 RC 和 alpha 可以在验证完成前安装；遇到真实接口破坏时补适配，必要时通过 PR 收窄范围并写明受影响版本。测试只对实际运行过的版本提供证据，最低版／最新版检查不能代替中间版本的准入与定期回归。`pnpm test:compat` 验证当前兼容构建遭遇不兼容更新时恢复原包；系列退役时另外验证旧宿主拒绝本次新构建，并恢复历史包的精确依赖、包声明和客户端／服务端字节；不把旧宿主继续列入日常功能矩阵。先运行 `pnpm build && pnpm pack`，本次退役检查为：
+用 `pnpm test:compat` 确认拒装不兼容更新后可以恢复原包。先运行 `pnpm build && pnpm pack`，再验证旧版宿主回退。
 
 ```bash
-DSH_CMD="npx -y --package @deepseek-ai/dsh@0.2.1-rc.5 dsh" \
-DSH_COMPAT_BASELINE=dsh-sidenote@0.8.2 \
+DSH_CMD="npx -y --package @deepseek-ai/dsh@0.2.2-rc.5 dsh" \
+DSH_COMPAT_BASELINE=dsh-sidenote@0.8.12 \
 DSH_COMPAT_REJECTED="file:$PWD/dsh-sidenote-$(node -p 'require("./package.json").version').tgz" \
 pnpm test:compat
 ```

@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { restartHost } from './host'
-import { dragText, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
+import { dragText, freshParent, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
 
-test.skip(!process.env.DSH_E2E_NATIVE, 'Requires the exact native candidate')
 test.beforeAll(registerSeedWorkspace)
 
 test('native service preserves annotation-only questions and restores the same child in a second browser', async ({ page, browser }) => {
@@ -40,6 +39,7 @@ test('native service preserves annotation-only questions and restores the same c
   const fresh = await browser.newPage()
   try {
     await prepareSeedPage(fresh)
+    await fresh.locator(parentRow).click()
     await expect(fresh.locator(`[data-row-key="session:${child}"]`)).toHaveCount(0)
     const mainInput = fresh.locator(`[data-conversation-session="${parent}"] [data-composer-input]`)
     await mainInput.fill('/side')
@@ -51,7 +51,6 @@ test('native service preserves annotation-only questions and restores the same c
 })
 
 test('native service round trip through an actual CLI uninstall and reinstall', async ({ page, browser }) => {
-  test.skip(!process.env.DSH_E2E_SIDECHAT_ORDER, 'Needs the official bundle selected before uninstall')
   const { execFileSync } = await import('node:child_process')
   const { existsSync } = await import('node:fs')
   const { resolve } = await import('node:path')
@@ -65,8 +64,8 @@ test('native service round trip through an actual CLI uninstall and reinstall', 
   const change = (verb: string, target: string) => execFileSync(bin!, [...args, 'plugin', '--profile', 'web', verb, target], {
     env: { ...process.env, DSH_HOME: home }, timeout: 60_000, stdio: 'pipe',
   })
-  await prepareSeedPage(page)
-  const parent = process.env.DSH_E2E_SEED_SESSION!
+  const parent = await freshParent(page)
+  const parentRow = `[data-row-key="session:${parent}"]`
   const main = page.locator(`[data-conversation-session="${parent}"]`)
   await selectModel(page, main, 'Controlled E2E')
   await page.getByRole('button', { name: /Open a side chat|打开侧边聊天/ }).first().click()
@@ -83,6 +82,7 @@ test('native service round trip through an actual CLI uninstall and reinstall', 
   try {
     await restartHost(clean)
     await prepareSeedPage(clean)
+    await clean.locator(parentRow).click()
     await expect(clean.locator('[data-dsh-sidenote]')).toHaveCount(0)
     const row = clean.locator(`[data-activity-row="${child}"] [data-activity-text]`)
     if (!await row.isVisible()) await clean.getByRole('button', { name: /会话面板/ }).first().click()
@@ -111,6 +111,7 @@ test('native service round trip through an actual CLI uninstall and reinstall', 
   const fresh = await browser.newPage()
   try {
     await prepareSeedPage(fresh)
+    await fresh.locator(parentRow).click()
     await fresh.locator(`[data-conversation-session="${parent}"] [data-composer-input]`).fill('/side')
     await fresh.getByRole('option', { name: /^side /i }).click()
     await fresh.getByRole('button', { name: /^(Reopen|重开).*侧边对话/ }).first().click()

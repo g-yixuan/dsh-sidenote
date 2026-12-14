@@ -146,10 +146,10 @@ for (const failure of ['storage', 'closed']) test(`cache handoff preserves the d
   let candidate: string | undefined
   const archived: string[] = []
   page.on('response', async response => {
-    if (!response.url().endsWith('/api/workspace/archiveSession')) return
-    if ((await response.json()).result?.ok) archived.push(response.request().postDataJSON().payload.args.request.sessionId)
+    if (!response.url().endsWith('/api/sidechat/archiveUnused')) return
+    if ((await response.json()).result?.value?.archived) archived.push(response.request().postDataJSON().payload.args.request.sessionId)
   })
-  await page.route('**/api/session/fork', async route => {
+  await page.route('**/api/sidechat/fork', async route => {
     const response = await route.fetch()
     const body = await response.json()
     candidate = body.result.value.sessionId
@@ -190,7 +190,7 @@ for (const failure of ['storage', 'closed']) test(`cache handoff preserves the d
     if (failure === 'storage') await expect(sideChatOf(page)).toContainText('无法保存侧聊切换')
   } finally {
     release?.()
-    await page.unroute('**/api/session/fork')
+    await page.unroute('**/api/sidechat/fork')
     await page.evaluate(() => (window as unknown as { restoreCacheStorage?: () => void }).restoreCacheStorage?.())
   }
   await sideChatOf(page).locator('[data-composer-input]').press('Enter')

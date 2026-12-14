@@ -6,7 +6,7 @@
   "dsh": {
     "bundle": { "patch": "cordis.patch.yml" },
     "client": {
-      "inject": ["@deepseek-ai/dsh-client-runtime", "@deepseek-ai/dsh-client-ui-session"],
+      "inject": ["@deepseek-ai/dsh-client-ui-session-status"],
       "platform": "web"
     }
   },

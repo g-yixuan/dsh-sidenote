@@ -41,7 +41,7 @@ export async function openSeedSession(page: Page, { clickTimeout = 15_000, click
   const byId = page.locator(`[role="treeitem"][data-row-key="session:${seed}"]`)
   // A fresh browser can start with the seed workspace collapsed after the
   // preceding test opened a blank session. Expand only that workspace.
-  if (process.env.DSH_E2E_NATIVE && await byId.count() === 0) {
+  if (await byId.count() === 0) {
     const workspace = page.getByRole('treeitem', { name: /^workspace(?:\s|$)/i })
     await expect(workspace).toBeVisible({ timeout: 15_000 })
     if (await workspace.getAttribute('aria-expanded') === 'false') await workspace.click({ timeout: clickTimeout })
@@ -254,4 +254,13 @@ export function userMessageContentsOf(sessionId: string): Array<Array<{ type: st
 
 export function userMessagesOf(sessionId: string): string[] {
   return userMessageContentsOf(sessionId).map(content => content.filter(block => block.type === 'text').map(block => block.text ?? '').join('\n'))
+}
+
+export async function freshParent(page: Page) {
+  await prepareSeedPage(page)
+  // A fresh browser still sees siblings indexed by previous tests on the same source.
+  const original = await page.locator('[data-conversation-session]').first().getAttribute('data-conversation-session')
+  await page.getByRole('button', { name: /^(Branch into a new conversation|在新对话中分支)$/ }).first().click()
+  await expect(page.locator('[data-conversation-session]').first()).not.toHaveAttribute('data-conversation-session', original!)
+  return (await page.locator('[data-conversation-session]').first().getAttribute('data-conversation-session'))!
 }

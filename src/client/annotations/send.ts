@@ -124,6 +124,9 @@ export async function submitControlledInput(ctx: Context, store: AnnotationStore
     } })
     // Until handoff succeeds the original composer owns both the draft and errors.
     if (!accepted && !handedOff && sessionId !== originalId) {
+      // The original composer still owns the draft. Drop only our unchanged
+      // staging copy so the host can archive an unused, unadopted fork.
+      if (input.state.getSnapshot().draft === draft.draft && canTransferDraft(input)) input.setDraft('')
       store.setSubmission(originalId, { ...store.getSubmission(sessionId), pending: false })
     }
     if (accepted) {

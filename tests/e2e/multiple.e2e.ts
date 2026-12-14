@@ -146,7 +146,7 @@ test('multiple: native plus and slash creation remain independent while earlier 
   const first = await openSideChat(page)
   const gates: (() => void)[] = []
   let forks = 0
-  await page.route(/\/api\/session\/fork$/, async route => {
+  await page.route(/\/api\/sidechat\/fork$/, async route => {
     forks++
     const response = await route.fetch()
     await new Promise<void>(resolve => { gates.push(resolve) })

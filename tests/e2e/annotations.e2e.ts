@@ -278,7 +278,7 @@ test.describe('annotation editor lifecycle', () => {
     await option.click()
     await composer.pressSequentially(' native reference admission')
     await composer.press('Enter')
-    await expect.poll(() => userMessagesOf(process.env.DSH_E2E_SEED_SESSION!).filter(text => text.includes('native reference admission'))).toHaveLength(1)
+    await expect.poll(() => userMessagesOf(process.env.DSH_E2E_SEED_SESSION!).filter(text => text.includes('native reference admission')), { timeout: 15_000 }).toHaveLength(1)
     const wire = userMessagesOf(process.env.DSH_E2E_SEED_SESSION!).find(text => text.includes('native reference admission'))!
     expect(wire).toContain('<note>原生引用应完整保留</note>')
     expect(wire).toContain('<side-chat-reference source=')

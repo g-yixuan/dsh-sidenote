@@ -22,8 +22,13 @@ async function send(view: Locator, text: string): Promise<void> {
 }
 
 async function completed(view: Locator, id: string, question: string): Promise<void> {
-  await expect.poll(() => userMessagesOf(id).some(text => text.endsWith(question)) && sessionEventsOf(id).at(-1)?.type === 'turn/end').toBe(true)
-  expect(sessionEventsOf(id).at(-1)?.data.reason.kind).toBe('completed')
+  // Session titles and index events may arrive after the completed turn.
+  await expect.poll(() => {
+    const log = sessionEventsOf(id)
+    const questionAt = log.findLastIndex(event => event.type === 'user/message' && event.data.content.some((b: { text?: string }) => b.text?.endsWith(question)))
+    if (questionAt < 0) return undefined
+    return log.slice(questionAt + 1).find(event => event.type === 'turn/end')?.data.reason.kind
+  }).toBe('completed')
   await expect(view.getByRole('button', { name: stopName })).toHaveCount(0)
 }
 
@@ -77,12 +82,21 @@ test('copy side session ID: first-send handoff, independent tabs, clipboard and 
   await copyId(a)
 
   // Denied writes must report failure, leave the previous clipboard intact and allow retry.
-  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('Clipboard write denied') } }))
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('Clipboard write denied') } })
+    // DSH 0.3 also attempts the synchronous clipboard fallback.
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false })
+  })
   try {
     await copy.click()
     await expect(page.getByText(/^(Failed to copy session ID\. Please retry|复制失败，请重试)$/)).toBeVisible()
     expect(await readClipboard()).toBe(a)
-  } finally { await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText')) }
+  } finally {
+    await page.evaluate(() => {
+      Reflect.deleteProperty(navigator.clipboard, 'writeText')
+      Reflect.deleteProperty(document, 'execCommand')
+    })
+  }
   await copyId(a)
   await page.screenshot({ path: 'test-results/copy-side-session-id.png' })
 

@@ -158,7 +158,7 @@ describe('native composer context submission', () => {
     } finally { off() }
   })
 
-  it.each(['storage-both', 'storage-local', 'storage-window', 'closed', 'replaced', 'aborted', 'edited', 'quoted'])(
+  it.each(['storage-both', 'storage-local', 'storage-window', 'closed', 'replaced', 'aborted', 'edited', 'edited-target', 'quoted'])(
     'keeps the original draft and error without sending when handoff fails: %s', async failure => {
       const source = makeHarness({ draft: '保留我的问题', withAnnotation: false })
       const target = makeHarness({ withAnnotation: false })
@@ -192,12 +192,14 @@ describe('native composer context submission', () => {
         } else if (failure === 'closed') dropSideChatMeta('parent', 'tab')
         else if (failure === 'replaced') writeSideChatMeta({ ...previous, nativeAddress: 'replacement' })
         else if (failure === 'aborted') controller.abort()
+        else if (failure === 'edited-target') target.type('（新内容）')
         else if (failure === 'edited') source.type('（修改）')
         else source.store.add({ sessionId: SESSION, anchorKey: 'new', text: '引用', anchorText: '引用', occurrence: 0, note: '' })
         ready()
         expect(await sending).toBe(false)
         expect(source.draft()).toBe(failure === 'edited' ? '保留我的问题（修改）' : '保留我的问题')
         expect(source.error()).toBeTruthy()
+        expect(target.draft()).toBe(failure === 'edited-target' ? '保留我的问题（新内容）' : '')
         expect(target.texts).toEqual([])
         expect(source.texts).toEqual([])
         expect(accepted).not.toHaveBeenCalled()

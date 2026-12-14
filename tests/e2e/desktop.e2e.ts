@@ -12,7 +12,7 @@ function verifyInventory() {
   const inventory = JSON.parse(readFileSync(process.env.DSH_E2E_DESKTOP_INVENTORY!, 'utf8'))
   const plugin = inventory.runtimePackages['dsh-sidenote']
   expect(plugin.version).toBe(JSON.parse(readFileSync('package.json', 'utf8')).version)
-  expect(plugin.clientSha256).toBe(createHash('sha256').update(readFileSync(process.env.DSH_E2E_NATIVE ? 'lib/native/lib/client.js' : 'lib/client.js')).digest('hex'))
+  expect(plugin.clientSha256).toBe(createHash('sha256').update(readFileSync('lib/client.js')).digest('hex'))
   expect(inventory.runtimePackages['@deepseek-ai/dsh-client-ui-conversation']?.version).toBeTruthy()
 }
 

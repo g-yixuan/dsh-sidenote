@@ -1,4 +1,4 @@
-/** DSH 0.3 candidate. Only the controller owns the projection and its usage records. */
+/** DSH 0.3. Only the controller owns the projection and its usage records. */
 import SidechatController from '@deepseek-ai/dsh-client-ui-sidechat'
 import { TYPERT } from '@deepseek-ai/dsh-client-ui-sidechat/typert'
 import { claimSidechat, type SidechatHost } from './ownership.ts'

@@ -7,7 +7,7 @@
 ## 开发与合并
 
 - `main` 是唯一日常主线。功能、修复、文档、CI、依赖与版本变更都从主题分支开 PR；维护者和 agent 遵守相同规则。
-- PR 合并前，`ci` 和固定 `host-compatibility` 汇总检查成功；汇总依赖当前系列和已准入 alpha 系列各自最低版与最新已验证版的全部 `plugin-mount`，失败、取消或跳过均不放行。review threads 已处理，分支与当前主线兼容。`host-canary` 单独跟踪 latest / next / alpha 漂移，不作为每条 PR 的必需检查。
+- PR 合并前，`ci` 和固定 `host-compatibility` 汇总检查成功；汇总依赖已验证清单中最低版与最新版的全部 `plugin-mount`，失败、取消或跳过均不放行。review threads 已处理，分支与当前主线兼容。`host-canary` 单独跟踪 latest / next / alpha 漂移，不作为每条 PR 的必需检查。
 - 不直接推送、强推或删除 `main`，不以手动发布替代合并检查。紧急修复也走小 PR；CI 故障应先修复或公开说明有针对性的规则调整，不能默认忽略失败。
 - 维护者审查问题、改动范围、回归风险和验证证据。外部 PR 经维护者审查后合并。当前单维护者阶段，自己的 PR 可在自查并通过全部 CI 后合并；不设置无法满足的“第二个人批准”要求。
 - GitHub 的独立批准人数当前为 0，仍强制 PR、CI 和处理 review threads。有至少两位稳定维护者后，将人数调整为 1，自己的 PR 由另一人审查。
@@ -20,7 +20,7 @@
 
 每组 CI 保存 `test-results/host-inventory.json`、截图及失败日志。inventory 核对精确 CLI、实际激活的客户端 bundle 版本、宿主依赖版本与本次插件构建摘要；无法读取的组件记为未知，不用 CLI 或 devDependencies 补值。浏览器流程开始前拒绝旧构建，结束后再次核对。手工钉版验收时设置 `DSH_EXPECTED_VERSION`，脚本会拒绝实际版本不符或命令缺失，不自动换测 latest。
 
-Web 不能代替 Desktop 验收。每个 PR、主线推送及巡检额外在 macOS arm64 runner 运行官方签名的 Electron Desktop（固定 0.2.2-rc.3、rc.5）：使用独立 HOME、DSH_HOME 及 Electron profile，通过 Desktop 自带 CLI 安装本次 tarball。实际操作 `/side`、首次发送时替换子会话、主线提问/审批、完成通知，并核对持久日志与零 renderer 错误；使用本地受控模型，不需要 API Key。rc.3 另跑一个隔离场景，将真实状态源注册成独立 Cordis 服务，验证 Issue #116 的服务形态，不冒充社区 Linux 构建。版本、bundle 摘要、截图及错误保存在 `test-results/desktop/<version>/<scenario>/`，任何失败均阻断固定 `host-compatibility` 检查。定时及手动 canary 还读取官方 stable/nightly feed，追加窗口内新 Desktop 版本；窗口外版本只提示需准入。滚动宿主窗口时同步更新 `scripts/desktop-hosts.mjs` 的 Desktop 基线。该门槛只证明官方 macOS arm64，不等同于 Windows、Linux 或社区构建验收。本地复跑：`DSH_DESKTOP_VERSION=0.2.2-rc.3 pnpm test:desktop`；设置 `DSH_DESKTOP_SCENARIO=dedicated-status` 复跑独立服务场景。
+PR、主线推送和巡检均在独立目录和配置中运行官方签名的 macOS arm64 Desktop。0.3.0-rc.1 原生流程同时观察宿主提供的独立会话状态服务，验证 /side、首问切换、审批、提问和完成通知。可运行 `pnpm test:desktop`，证据保存在 `test-results/desktop/`。巡检还从 stable 和 nightly 通道发现范围内的新 Desktop 版本。
 
 宿主可选服务可能晚于插件启动，且直接读取同名属性可能受 Cordis 注入门禁限制。需要注册或订阅的服务使用带生命周期的动态注入，并补服务迟到、撤销或重建时的契约回归；涉及窗口、会话切换和输入的改动还应落在真实宿主 journey 上。
 
@@ -36,9 +36,9 @@ PR、主线推送、定时巡检和手动运行按事件与 ref 使用独立并�
 
 交付前在目标浏览器逐项确认：在同一聊天窗口新建并发送批注，原文灰色角标仍在、每个角标可回看对应原文和注解、刷新后回到原文仍可定位；主聊划选发往侧聊时，两边均不补造角标，目标侧聊的注释标签及消息预览保留完整内容。核对目标浏览器保存的批注数量、状态与样例一致，再记录实际地址和构建摘要。Playwright 的临时浏览器验收与这一步分别记录。
 
-主线维护当前 0.2.2 系列（最低及已验证 rc.1），共用原生 Conversation，运行时要求 Node.js 24.9 或更新版本。DSH 0.2.1 固定插件 0.8.2；0.2.0-rc.2 固定 0.7.6；历史 0.1 五组固定 0.6.5。rc.3 原生支持自 0.7.1 起，历史 0.7.0 不支持。新系列完成完整功能、相关真实模型及可见浏览器验收后，通过 PR 更新系列、三处范围和双语支持表。同系列后续 RC 默认允许安装，verified 按实际验收证据更新。0.2.2 范围从插件 0.8.3 起生效，0.8.2 的安装范围为 0.2.1 系列。
+支持安装到 **DSH 0.3.x**，含 alpha、beta、RC 和正式版。需 Node.js `^24.22.3 || >=26.13.1`。Web 全量验收基线为 0.3.0-rc.1，0.3.0-alpha.1 通过基础检查。DSH 0.2.2 请固定 `dsh-sidenote@0.8.12`，0.2.1 固定 `0.8.2`。详见[兼容政策](compatibility.md)。
 
-系列滚动与验收见[兼容政策](compatibility.md)。alpha 系列经完整验收后额外准入，原 RC 系列继续维护。alpha 对应系列进入 RC／正式版时，通过当前系列滚动准入并记录原系列的最后兼容插件。beta 需要另行验收准入。每日 canary 验证新增窗口内版本、每个系列最新发布版及 latest／next／alpha 通道目标，每周一或手动运行覆盖窗口内全部已发布版本。低于当前最低版本的旧通道仅记录，按历史兼容表处理。其他窗口外通道候选明确报需准入，并保留窗口内验证。退出时记录最后兼容插件和精确安装命令，不回补功能或保留旧实现。
+按次版本维护安装范围。新补丁版和预发布版由每日巡检发现，周检覆盖范围内所有已发布版本。新增完整验收记录或跨次版本变更通过 PR 同步三处声明、CI 和双语文档。
 
 ## Issue 与需求处理
 
