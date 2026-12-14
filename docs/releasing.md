@@ -41,4 +41,4 @@
 
 ## 兼容窗口变更
 
-发布前运行 `node scripts/host-window.mjs` 核对次版本范围、已验证清单和三处安装声明。所有边界宿主任务和固定 `ci`、`host-compatibility` 必须通过，核对实际 ruleset。仅将完成全量功能、相关真实模型及可见浏览器验收的精确版本记为 verified。新系列发布时提供旧系列的精确钉版命令。
+发布前运行 `node scripts/host-window.mjs` 核对次版本范围、单独指定的内核、已验证清单和三处安装声明。所有边界宿主任务和固定 `ci`、`host-compatibility` 必须通过，核对实际 ruleset。仅将完成全量功能、相关真实模型及可见浏览器验收的精确版本记为 verified。新系列发布时提供旧系列的精确钉版命令。

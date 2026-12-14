@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { restartHost } from './host'
-import { dragText, freshParent, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
+import { dragText, freshParent, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
 
 test.beforeAll(registerSeedWorkspace)
 
@@ -49,6 +49,33 @@ test('native service preserves annotation-only questions and restores the same c
   } finally { await fresh.close() }
 })
 
+test('side fork clears inherited plan and todo state only in the child', async ({ page }) => {
+  const parent = await freshParent(page)
+  const main = page.locator(`[data-conversation-session="${parent}"]`)
+  await selectModel(page, main, 'Controlled E2E')
+  const input = main.locator('[data-composer-input]')
+  await input.fill('Record a pending task [e2e:side-todo]')
+  await input.press('Enter')
+  const latest = (id: string, type: string) => sessionEventsOf(id).findLast(event => event.type === type)?.data
+  await expect.poll(() => latest(parent, 'todo/write')?.todos).toHaveLength(1)
+  await expect(main.getByRole('button', { name: /^(Stop generating|停止生成)$/ })).toHaveCount(0)
+  await input.fill('/plan')
+  await page.getByRole('option', { name: /^plan /i }).click()
+  await input.pressSequentially('Outline the pending task')
+  await input.press('Enter')
+  await expect.poll(() => latest(parent, 'plan/mode')?.active).toBe(true)
+  const child = await openSideChat(page)
+  const events = sessionEventsOf(child)
+  const boundary = events.findLastIndex(event => event.type === 'session/end-seed')
+  expect(boundary).toBeGreaterThan(0)
+  expect(events.slice(boundary + 1)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: 'plan/mode', data: { active: false } }),
+    expect.objectContaining({ type: 'todo/write', data: { todos: [] } }),
+  ]))
+  expect(latest(parent, 'plan/mode')?.active).toBe(true)
+  expect(latest(parent, 'todo/write')?.todos).toHaveLength(1)
+})
+
 test('native service round trip through an actual CLI uninstall and reinstall', async ({ page, browser }) => {
   const { execFileSync } = await import('node:child_process')
   const { existsSync } = await import('node:fs')
@@ -84,6 +111,7 @@ test('native service round trip through an actual CLI uninstall and reinstall', 
     await clean.locator(parentRow).click()
     await expect(clean.locator('[data-dsh-sidenote]')).toHaveCount(0)
     const row = clean.locator(`[data-activity-row="${child}"] [data-activity-text]`)
+      .or(clean.locator('[data-sidechat-section] button[data-row-part="body"]'))
     if (!await row.isVisible()) await clean.getByRole('button', { name: /会话面板/ }).first().click()
     await row.click()
     const pane = clean.locator('[data-sidechat]:visible [data-conversation-session]:visible').last()
@@ -113,7 +141,8 @@ test('native service round trip through an actual CLI uninstall and reinstall', 
     await fresh.locator(parentRow).click()
     await fresh.locator(`[data-conversation-session="${parent}"] [data-composer-input]`).fill('/side')
     await fresh.getByRole('option', { name: /^side /i }).click()
-    await fresh.getByRole('button', { name: /^(Reopen|重开).*侧边对话/ }).first().click()
+    // The alpha client inherits the parent title. Verify identity, not its localized prefix.
+    await fresh.getByRole('button', { name: /^(Reopen|重开)/ }).first().click()
     await expect(sideChatOf(fresh)).toHaveAttribute('data-sidenote-chat-session', official)
     await expect(sideChatOf(fresh)).toContainText('Created by the official client')
   } finally { await fresh.close() }

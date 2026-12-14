@@ -7,7 +7,7 @@ These rules apply to maintainers with write, merge, or release access and the ag
 ## Development and merging
 
 - `main` is the single development branch. Features, fixes, documentation, CI, dependencies, and versions all use topic branches and PRs. Maintainers and agents follow the same rules.
-- Before merging, `ci` and the fixed `host-compatibility` summary must pass. The summary requires every minimum/latest verified `plugin-mount` in the supported minor series, and rejects failed, cancelled or skipped dependencies. Review threads must be addressed and the branch compatible with main. `host-canary` tracks latest / next / alpha drift separately and is not required on every PR.
+- Before merging, `ci` and the fixed `host-compatibility` summary must pass. The summary requires the pinned core and every minimum/latest verified `plugin-mount` in the supported minor series, and rejects failed, cancelled or skipped dependencies. Review threads must be addressed and the branch compatible with main. `host-canary` tracks latest / next / alpha drift separately and is not required on every PR.
 - Do not push directly to, force-push, or delete `main`. Manual publishing cannot replace merge checks. Urgent fixes still use small PRs. Fix CI failures or publicly explain a targeted rule adjustment; do not routinely ignore failed checks.
 - Maintainers review the problem, scope, regression risks, and validation evidence. External PRs need maintainer review. While there is one maintainer, their own PRs may merge after self-review and all required checks; a mandatory second-person approval would block development.
 - GitHub currently requires zero independent approvals while still enforcing PRs, CI, and resolved review threads. Once there are at least two active, reliable maintainers, require one approval and have another maintainer review an author's own PR.
@@ -37,6 +37,8 @@ When handing off a local browser environment for acceptance, create the examples
 Before handoff, use the target browser to create and send annotations within the same conversation, confirm that gray source badges remain, open each badge to check its quote and note, then reload and revisit the source to verify anchoring. Main-to-side selections must leave no source badge in either window while retaining complete quotes and notes in the target side chat’s annotation chip and sent-message preview. Check that the target browser's saved annotation count and states match the examples, and record the actual address and build digest. Record temporary Playwright browser validation separately.
 
 Install on **DSH 0.3.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Full Web validation targets 0.3.0-rc.1. Version 0.3.0-alpha.1 passed basic checks. Pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](compatibility_EN.md).
+
+The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-next. The published 0.8.13 package does not include this change.
 
 The installation range follows the host minor series. Daily checks discover patch and prerelease builds. Weekly checks cover every published build in range. Update all three declarations, CI and both guides by PR when moving to another minor or adding full validation evidence.
 

@@ -12,8 +12,8 @@ const support = manifest.dshSupport
 assert(support && typeof support === 'object', 'Missing dshSupport series window')
 function windows(support) {
   if (support.series !== undefined) {
-    assert.deepEqual(Object.keys(support).sort(), ['series', 'verified'])
-    const { series, verified } = support
+    assert.deepEqual(Object.keys(support).filter(key => key !== 'pinned').sort(), ['series', 'verified'])
+    const { series, verified, pinned = [] } = support
     const base = `${series}.0`
     const minimum = `${base}-0`
     assert(typeof series === 'string' && semver.valid(minimum) === minimum, 'Expected a major.minor series')
@@ -21,6 +21,10 @@ function windows(support) {
     assert(Array.isArray(verified) && verified.length > 0, 'Missing verified host')
     assert(verified.every((v, i) => typeof v === 'string' && semver.valid(v) === v && satisfies(v, window)
       && (i === 0 || semver.gt(v, verified[i - 1]))), 'Expected sorted, unique, in-series host versions')
+    // Desktop distributions can pin a core outside the rolling series.
+    // Each pin is an exact host, with its own installation and CI boundary.
+    assert(Array.isArray(pinned) && pinned.every((v, i) => typeof v === 'string' && semver.valid(v) === v
+      && semver.lt(v, minimum) && (i === 0 || semver.gt(v, pinned[i - 1]))), 'Expected sorted, unique, older host pins')
     return [{ minimum, verified, window }]
   }
   // Historical package manifests used separate RC and alpha windows.
@@ -46,7 +50,8 @@ function windows(support) {
 
 const satisfies = (version, window) => semver.satisfies(version, window, { includePrerelease: true })
 const series = windows(support)
-const range = series.map(entry => entry.window).join(' || ')
+const pinned = support.pinned ?? []
+const range = [...pinned, ...series.map(entry => entry.window)].join(' || ')
 assert.equal(manifest.engines?.dsh, range, 'engines.dsh differs from the series window')
 assert.equal(manifest.dsh?.engines?.dsh, range, 'dsh.engines.dsh differs from the series window')
 assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-client-ui-primitives'], range, 'UI primitives peer differs from the series window')
@@ -69,7 +74,7 @@ if (mode === '--candidate') {
   const registry = JSON.parse(readFileSync(args[args.indexOf(mode) + 1], 'utf8'))
   assert(Array.isArray(registry.versions) && registry['dist-tags']?.latest, 'Incomplete npm host inventory')
   const published = registry.versions.filter(eligible).sort(semver.compare)
-  for (const version of verified) assert(published.includes(version), `Verified host missing from registry: ${version}`)
+  for (const version of [...pinned, ...verified]) assert(published.includes(version), `Required host missing from registry: ${version}`)
   const latest = series.map(entry => published.findLast(version => satisfies(version, entry.window)))
   const channels = ['latest', 'next', 'alpha'].flatMap(channel => {
     const version = registry['dist-tags'][channel]
@@ -78,12 +83,13 @@ if (mode === '--candidate') {
       version,
       eligible: eligible(version),
       verified: verified.has(version),
-      olderThanMinimum: semver.valid(version) !== null && semver.lt(version, series[0].minimum),
+      olderThanMinimum: !eligible(version) && semver.valid(version) !== null && semver.lt(version, series[0].minimum),
     }] : []
   })
   const targets = all ? published : published.filter(version => !verified.has(version) || latest.includes(version) || channels.some(channel => channel.version === version))
   console.log(JSON.stringify({ channels, unverified: published.filter(version => !verified.has(version)), matrix: matrix(targets) }))
 } else {
   assert(mode === undefined, `Unknown option: ${mode}`)
-  console.log(JSON.stringify(matrix(all ? [...verified] : series.flatMap(entry => [entry.verified[0], entry.verified.at(-1)]))))
+  const hosts = all ? [...verified] : series.flatMap(entry => [entry.verified[0], entry.verified.at(-1)])
+  console.log(JSON.stringify(matrix([...pinned, ...hosts])))
 }
