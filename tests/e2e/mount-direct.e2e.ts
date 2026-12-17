@@ -7,7 +7,7 @@
  * 由 e2e-mount.sh 在 BS_VERSION=none 时调用（本 spec 不依赖 BS 的 DOM 面）。
  */
 import { test, expect } from '@playwright/test'
-import { openSideChat, prepareSeedPage, registerSeedWorkspace, sideChatOf } from './journey'
+import { dragText, openSideChat, prepareSeedPage, registerSeedWorkspace, sideChatOf } from './journey'
 
 test.beforeAll(registerSeedWorkspace)
 
@@ -127,4 +127,35 @@ test('无-BS 直连档：真实 fork、历史与输入框就绪，无插件崩�
   // 插件级崩溃标记零容忍（连接类 warning 不在此列）。
   expect(pageErrors, 'pageerrors').toEqual([])
   expect(consoleErrors.filter(t => /dsh-sidenote/.test(t)), 'plugin console errors').toEqual([])
+})
+
+for (const entry of ['顶栏', '划选'] as const) test(`${entry}侧聊入口不受其他已挂载会话 DOM 影响`, async ({ page }) => {
+  await prepareSeedPage(page)
+  const parentId = process.env.DSH_E2E_SEED_SESSION!
+  const main = page.locator(`[data-conversation-session="${parentId}"]`).first()
+  const overlay = page.locator('[data-dsh-sidenote]')
+  if (entry === '划选') {
+    await dragText(page, main.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'full history snapshot' }).first(), 'full history snapshot')
+    await overlay.getByText(/^(Ask in side chat|在侧边聊天中提问)$/).click()
+    await overlay.getByRole('textbox', { name: /^(Side chat note|侧边聊天注解)$/ }).fill('Quote the current session')
+  }
+
+  // A retained or external conversation can appear earlier in the document.
+  await page.evaluate(() => {
+    const background = document.createElement('div')
+    background.hidden = true
+    background.dataset.conversationSession = 'retained-other-session'
+    document.body.prepend(background)
+  })
+  if (entry === '顶栏') {
+    await openSideChat(page)
+    return
+  }
+
+  await overlay.getByRole('button', { name: /^(Confirm and ask|确认并提问)$/ }).click()
+  await expect(overlay.getByRole('textbox', { name: /^(Side chat note|侧边聊天注解)$/ })).toHaveCount(0)
+  await expect(sideChatOf(page)).toHaveCount(1)
+  const childId = await sideChatOf(page).getAttribute('data-sidenote-chat-session')
+  expect(childId).toBeTruthy()
+  await expect.poll(() => page.evaluate(id => JSON.parse(localStorage.getItem('dsh-sidenote:annotations:v1:' + id) ?? '[]'), childId)).toMatchObject([{ sourceSessionId: parentId, text: 'full history snapshot', note: 'Quote the current session', state: 'active' }])
 })

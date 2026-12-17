@@ -1,12 +1,13 @@
 import type { Context } from './contracts.ts'
+import { sidebarRightOf } from './sidebar.ts'
 
 /**
- * 当前（在屏）会话 id 的双版本探测：0.1.5 的 SessionListState 带 `current`
- * 字段；0.1.7 移除了它（列表只剩 ids/byId/phase），改为会话视图 DOM 的
- * `[data-conversation-session]` 属性携带。两源皆空 → ''（调用方按既有
- * 降级语义处理：守卫拒绝、工具条不弹、按钮不渲染）。
+ * 原生右栏的 mounted 与 openTab 使用同一个当前会话。
+ * 旧宿主才从会话列表或 DOM 读取；保留的其他会话 DOM 可能仍在页面中。
  */
 export function currentSessionIdOf(ctx: Context): string {
+  const mounted = sidebarRightOf(ctx)?.mounted
+  if (mounted !== undefined) return mounted.getSnapshot() ?? ''
   try {
     const current = (ctx.sessions.list.getSnapshot() as { current?: unknown }).current
     if (typeof current === 'string' && current !== '') return current
