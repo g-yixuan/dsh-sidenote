@@ -10,6 +10,15 @@ export function apply(ctx) {
     const session = agent.session
     const surface = session.surface.nodes.map(seq => session.eventAt(seq))
     const textOf = event => event.data.content?.filter(block => block.type === 'text').map(block => block.text).join('\n') ?? ''
+    const retainReply = messages.at(-1)?.content?.some(block => block.type === 'text' && block.text.includes('[e2e:retain-reply]'))
+    if (!compacted.has(session) && retainReply) {
+      const reply = surface.findLastIndex(event => event.type === 'assistant/message')
+      const start = surface[0]?.type === 'system/message' ? 1 : 0
+      if (reply > start) {
+        compacted.add(session)
+        await ctx.agentPresets.serviceFor(agent, 'compaction').compactRegion(surface[start].seq, surface[reply - 1].seq, agent, signal)
+      }
+    }
     const requested = messages.some(message => message.content?.some(block => block.type === 'text' && block.text.includes('[e2e:retain-checkpoint]')))
     if (!compacted.has(session) && requested) {
       const firstSnapshot = surface.findIndex(event => event.type === 'user/message' && textOf(event).startsWith('<mainline-progress-snapshot'))

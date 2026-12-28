@@ -5,8 +5,15 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { dragText, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sideChatOf, userMessagesOf, sessionEventsOf, USER_BUBBLE } from './journey'
 
+const sourceLines = Array.from({ length: 280 }, (_, i) =>
+  i === 2 ? '' : i === 191 ? '   ' : `  const line${i + 1} = ${i + 1}  `)
+const sourceText = sourceLines.join('\n')
+const pdfLayer = '[data-pdf-text], .page[data-page-number] .textLayer'
+const codeBody = '[data-code-block-content], [data-code-viewer] .cm-content'
+
 test.beforeAll(async () => {
   const workspace = process.env.DSH_E2E_WORKSPACE!
+  writeFileSync(join(workspace, 'long-source.ts'), sourceText)
   writeFileSync(join(workspace, 'document-notes.md'), '# Reading notes\n\nMarkdown excerpt marker.\n\n- First list item\n- Second list item\n\n```ts\nconst excerpt = "complete code"\n```\n')
   writeFileSync(join(workspace, 'document-code.ts'), 'const documentExcerpt = "code marker"\nconst second = 2\n')
   writeFileSync(join(workspace, 'document-plain.txt'), 'Plain text excerpt marker\nSecond line\n')
@@ -111,7 +118,7 @@ test('document quotes: Markdown, code and plain text accumulate, survive reload 
   await expect(page.locator('[data-dsh-sidenote] button[class*="badge"]')).toHaveCount(0)
   // The official file navigator remains available beside the preview.
   for (const [file, text, selector] of [
-    ['document-code.ts', 'const documentExcerpt = "code marker"', '[data-code-block-content]'],
+    ['document-code.ts', 'const documentExcerpt = "code marker"', codeBody],
     ['document-plain.txt', 'Plain text excerpt marker', '[data-textpreview-plain]'],
   ]) {
     const filePreview = await openFile(page, file!)
@@ -181,7 +188,7 @@ for (const real of [false, true]) test(`${real ? 'account Flash ' : ''}mixed PDF
   await overlay.locator('textarea').fill(noteMarker)
   await overlay.locator('textarea').press('Enter')
   const preview = await openFile(page, 'paper.pdf')
-  await expect(preview.locator('[data-pdf-text]').first()).toBeVisible()
+  await expect(preview.locator(pdfLayer).first()).toBeVisible()
   await drag(page, preview.locator('[data-pdf-preview]'), 'PDF first page')
   await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
   await expect(docChip(main)).toHaveText(/×1/)
@@ -226,7 +233,7 @@ for (const [file, text] of [['paper.pdf', 'PDF first page'], ['notes.docx', 'Off
   test(`document quotes: ${file} uses the original source and PDF page number`, async ({ page }) => {
     const { main, id } = await start(page)
     const preview = await openFile(page, file!)
-    await expect(preview.locator('[data-pdf-text]').filter({ hasText: text! }).first()).toBeVisible({ timeout: 120_000 })
+    await expect(preview.locator(pdfLayer).filter({ hasText: text! }).first()).toBeVisible({ timeout: 120_000 })
     await drag(page, preview.locator('[data-pdf-preview]'), text!)
     const selected = await page.evaluate(() => window.getSelection()!.toString())
     await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
@@ -241,8 +248,8 @@ for (const [file, text] of [['paper.pdf', 'PDF first page'], ['notes.docx', 'Off
     await page.keyboard.press('Escape')
     if (file === 'paper.pdf') {
       const points = await preview.evaluate(el => {
-        const first = el.querySelector('[data-pdf-page="1"] [data-pdf-text] span')!.getBoundingClientRect()
-        const last = el.querySelector('[data-pdf-page="2"] [data-pdf-text] span')!.getBoundingClientRect()
+        const first = el.querySelector('[data-pdf-page="1"] [data-pdf-text] span, .page[data-page-number="1"] .textLayer span')!.getBoundingClientRect()
+        const last = el.querySelector('[data-pdf-page="2"] [data-pdf-text] span, .page[data-page-number="2"] .textLayer span')!.getBoundingClientRect()
         return { x1: first.left + 2, y1: first.top + first.height / 2, x2: last.left + last.width * .85, y2: last.top + last.height / 2 }
       })
       await page.evaluate(() => window.getSelection()?.removeAllRanges())
@@ -272,6 +279,35 @@ for (const [file, text] of [['paper.pdf', 'PDF first page'], ['notes.docx', 'Off
     }
   })
 }
+
+test('document quotes: all 280 source lines survive virtualization, empty lines and reload', async ({ page }) => {
+  const { main, id } = await start(page)
+  const preview = await openFile(page, 'long-source.ts')
+  const body = preview.locator(codeBody)
+  await expect(body).toContainText('line1 = 1')
+  if (await body.evaluate(el => el.classList.contains('cm-content'))) {
+    expect(await body.locator('.cm-line').count()).toBeLessThan(280)
+    await body.locator('.cm-line').first().click()
+    await page.keyboard.press('ControlOrMeta+a')
+  } else {
+    // Static pre has no editor select-all shortcut. Select its entire rendered source.
+    await body.locator('pre code').evaluate(node => window.getSelection()!.selectAllChildren(node))
+  }
+  await toolbar(page).getByRole('button', { name: /Add to main conversation|添加到主对话/ }).click()
+  await expect(docChip(main)).toHaveText(/×1/)
+  await page.reload()
+  await docChip(main).click()
+  await expect(page.locator('[data-sidenote-context-preview]')).toContainText('line280 = 280')
+  const stored = await page.evaluate(id => JSON.parse(localStorage.getItem('dsh-sidenote:annotations:v1:' + id) ?? '[]'), id)
+  expect(stored[0].text.split('\n')[2]).toBe('')
+  expect(stored[0]).toMatchObject({ text: sourceText, document: { path: 'long-source.ts' } })
+  await page.keyboard.press('Escape')
+  const prompt = 'Review the complete source ' + randomUUID()
+  await main.locator('[data-composer-input]').fill(prompt)
+  await main.locator('[data-composer-input]').press('Enter')
+  await expect.poll(() => userMessagesOf(id).filter(text => text.endsWith(prompt))).toHaveLength(1)
+  expect(userMessagesOf(id).at(-1)).toContain('source="long-source.ts">\n<quote>' + sourceText + '</quote>')
+})
 
 test('document excerpts go to an existing side chat with its draft and source intact', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })

@@ -1,6 +1,17 @@
+import { traceReader } from './reader'
 import { randomUUID } from 'node:crypto'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, userMessagesOf, sideChatOf } from './journey'
+
+// 0.4 also uses session/events for initial reads. Intercept only a backward
+// page of the requested child, leaving the native opening and follow intact.
+const historyRoute = /\/api\/session\/(?:page|events)$/
+function isOlderPage(route: Route, child: string) {
+  const request = route.request()
+  if (request.url().endsWith('/page')) return request.postData()?.includes(child)
+  const page = request.postDataJSON()?.payload?.args?.request
+  return page?.address?.sessionId === child && Number.isSafeInteger(page.beforeSeq)
+}
 
 test.beforeAll(registerSeedWorkspace)
 test.afterEach(async ({ page }, info) => {
@@ -59,11 +70,13 @@ test('context expansion lands at the latest inherited message, with older histor
   const scroll = side.locator('[data-sidenote-context-progress]')
   const top = await scroll.evaluate(el => el.scrollTop)
   expect(top).toBeGreaterThan(100)
+  const finish = await traceReader(scroll)
   await latest.hover()
   await page.mouse.wheel(0, -260)
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeLessThan(top - 100)
   const readingTop = await scroll.evaluate(el => el.scrollTop)
   await expect(stop).toHaveCount(0, { timeout: 45_000 })
+  await test.info().attach('context-reader-trace', { contentType: 'application/json', body: JSON.stringify(await finish.evaluate(done => done())) })
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0)
   await toggle.click()
   await toggle.click()
@@ -182,8 +195,8 @@ test('long side history restores the first-send progress when expanding after re
   await toggle.click()
   for (let i = 0; i < 30; i++) await send(side, `Later side discussion ${i}`)
   await side.locator('[data-composer-input]').fill('Keep this draft while context loading fails')
-  await page.route('**/api/session/page', async route => {
-    if (route.request().postData()?.includes(child)) await route.abort('failed')
+  await page.route(historyRoute, async route => {
+    if (isOlderPage(route, child)) await route.abort('failed')
     else await route.continue()
   })
   await page.reload()
@@ -194,7 +207,7 @@ test('long side history restores the first-send progress when expanding after re
   await expect(side.locator('[data-sidenote-context-section] [role=alert]')).toBeVisible()
   await expect(side.getByRole('button', { name: /^(Retry|重试)$/ })).toHaveCount(1)
   await expect(side.locator('[data-composer-input]')).toHaveText('Keep this draft while context loading fails')
-  await page.unroute('**/api/session/page')
+  await page.unroute(historyRoute)
   await side.getByRole('button', { name: /^(Retry|重试)$/ }).click()
   await expect(side.locator('[data-sidenote-context-section] [role=alert]')).toHaveCount(0)
   await expect(side.locator('[data-sidenote-context-progress]')).toContainText('Initial main progress must survive side history pagination')
@@ -235,8 +248,8 @@ test('delayed context loading yields to newer reader intent and repairs a legacy
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   let held = false
-  await page.route('**/api/session/page', async route => {
-    if (!held && route.request().postData()?.includes(child)) {
+  await page.route(historyRoute, async route => {
+    if (!held && isOlderPage(route, child)) {
       held = true
       const response = await route.fetch()
       await gate
@@ -264,7 +277,7 @@ test('delayed context loading yields to newer reader intent and repairs a legacy
   await page.screenshot({ path: 'test-results/audit-reader-after.png' })
   await expect(side.locator('[data-composer-input]')).toHaveText('I am composing a new message while history is loading')
   expect.soft(Math.abs(after!.y - before!.y), 'Loading must not override newer reading intent').toBeLessThan(50)
-  await page.unroute('**/api/session/page')
+  await page.unroute(historyRoute)
   await toggle.click()
   const staleBoundary = sessionEventsOf(child).at(-1)!.seq
   const oldBoundary = await page.evaluate(({ child, staleBoundary }) => {
