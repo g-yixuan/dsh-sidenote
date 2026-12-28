@@ -1,7 +1,7 @@
 import { traceReader } from './reader'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
-import { openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, userMessagesOf, sideChatOf } from './journey'
+import { openSeedSession, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, userMessagesOf, sideChatOf } from './journey'
 
 // 0.4 also uses session/events for initial reads. Intercept only a backward
 // page of the requested child, leaving the native opening and follow intact.
@@ -70,14 +70,38 @@ test('context expansion lands at the latest inherited message, with older histor
   const scroll = side.locator('[data-sidenote-context-progress]')
   const top = await scroll.evaluate(el => el.scrollTop)
   expect(top).toBeGreaterThan(100)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const childId = await side.getAttribute('data-sidenote-chat-session')
+  const tabId = () => side.evaluate(el => el.closest('[data-sidebar-right-tab]')?.getAttribute('data-sidebar-right-tab'))
+  const originalTab = await tabId()
+  expect(originalTab).toBeTruthy()
   const finish = await traceReader(scroll)
   await latest.hover()
   await page.mouse.wheel(0, -260)
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeLessThan(top - 100)
   const readingTop = await scroll.evaluate(el => el.scrollTop)
   await expect(stop).toHaveCount(0, { timeout: 45_000 })
-  await test.info().attach('context-reader-trace', { contentType: 'application/json', body: JSON.stringify(await finish.evaluate(done => done())) })
-  await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0)
+  // A disappearing stop button can be the old view unmounting. Require
+  // the restored rows and a settled reading position as well.
+  try {
+    await expect(latest).toBeAttached()
+    await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0)
+    await page.waitForTimeout(500)
+    expect(await scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0)
+    // Leave and return through the native session list, keeping this tab open.
+    // The panel can now remount even when the timing of completion did not trigger it.
+    await page.getByRole('button', { name: /^(New chat|New session|New conversation|新会话|新对话)$/ }).first().click()
+    await expect(side).toHaveCount(0)
+    await openSeedSession(page)
+    await expect(side).toHaveAttribute('data-sidenote-chat-session', childId!)
+    expect(await tabId()).toBe(originalTab)
+    await expect(latest).toBeAttached()
+    await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0)
+    expect(errors).toEqual([])
+  } finally {
+    await test.info().attach('context-reader-trace', { contentType: 'application/json', body: JSON.stringify(await finish.evaluate(done => done())) })
+  }
   await toggle.click()
   await toggle.click()
   await expect.poll(() => endIsVisible(latest)).toBe(true)

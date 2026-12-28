@@ -60,7 +60,7 @@ export function ContextProgress({ reader, id, history, entries, live, loading, e
 }) {
   const root = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const position = useMemo(() => readingPosition(reader), [reader?.signal, reader?.key])
+  const position = useMemo(() => readingPosition(reader), [reader?.signal, reader?.address, reader?.key])
   const [following, setFollowing] = useState(true)
   const updateAffordance = () => {
     const element = root.current

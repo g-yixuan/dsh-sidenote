@@ -1,20 +1,42 @@
-/** The native tab signal survives React remounts and ends at tab close. */
-export interface Reader { signal: AbortSignal; key: string }
-const positions = new WeakMap<AbortSignal, { key: string; top: number }>()
+/** An activation can disappear while the native tab remains in the layout.
+ * Keep only offsets in this page, never in persistent or cross-window storage.
+ * A tab without a stable address can only reuse its own live signal. */
+export interface Reader { signal: AbortSignal; key: string; address?: string }
+type Page = Window & { __sidenoteReading?: Map<string, number> }
+const local = new WeakMap<AbortSignal, Map<string, number>>()
+
+function positions(reader: Reader) {
+  if (reader.address && typeof window !== 'undefined') {
+    const page = window as Page
+    return page.__sidenoteReading ??= new Map<string, number>()
+  }
+  let current = local.get(reader.signal)
+  if (!current) local.set(reader.signal, current = new Map())
+  return current
+}
+
+function identity(reader: Reader) {
+  return JSON.stringify([reader.address, reader.key])
+}
 
 export function resetReading(reader?: Reader): void {
-  if (reader && positions.get(reader.signal)?.key === reader.key) positions.delete(reader.signal)
+  if (reader && !reader.signal.aborted) positions(reader).delete(identity(reader))
 }
 
 export function readingPosition(reader?: Reader) {
-  const saved = reader && !reader.signal.aborted ? positions.get(reader.signal) : undefined
-  let top = saved && saved.key === reader?.key ? saved.top : undefined
+  let top = reader && !reader.signal.aborted ? positions(reader).get(identity(reader)) : undefined
   let direction = 0
   let dragging = false
 
   function remember(offset: number) {
     top = offset
-    if (reader && !reader.signal.aborted) positions.set(reader.signal, { key: reader.key, top })
+    if (!reader || reader.signal.aborted) return
+    const offsets = positions(reader)
+    const key = identity(reader)
+    offsets.delete(key)
+    offsets.set(key, offset)
+    // Bound abandoned entries even if the host removes a tab during disposal.
+    if (offsets.size > 128) offsets.delete(offsets.keys().next().value!)
   }
   function resume() {
     top = undefined

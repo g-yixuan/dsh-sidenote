@@ -15,7 +15,7 @@ it('keeps the position when the same native tab gets a new React tree, including
   document.body.append(node)
   const root = createRoot(node)
   const tab = new AbortController()
-  const reader = { signal: tab.signal, key: 'tab/parent/child/42' }
+  const reader = { signal: tab.signal, address: 'side:first', key: 'tab/parent/child/42' }
   const render = async (key: string, empty = false) => {
     await act(async () => root.render(createElement(ContextProgress, {
       key, reader, id: 'context', live: false, entries: [], loading: empty, onRetry() {},
@@ -31,6 +31,8 @@ it('keeps the position when the same native tab gets a new React tree, including
       old.scrollTop = 500
       old.dispatchEvent(new Event('scroll'))
     })
+    tab.abort()
+    reader.signal = new AbortController().signal
     const next = await render('remount', true)
     expect(next).not.toBe(old)
     expect(next.scrollTop).toBe(0)
@@ -41,6 +43,8 @@ it('keeps the position when the same native tab gets a new React tree, including
       next.dispatchEvent(new Event('scroll'))
     })
     expect(next.scrollTop).toBe(500)
+    const { readingPosition } = await import('../src/client/sidechat/reading.ts')
+    expect(readingPosition({ ...reader, address: 'side:other' }).following).toBe(true)
     await act(async () => {
       next.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'End' }))
       next.scrollTop = 800

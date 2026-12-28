@@ -30,7 +30,7 @@ import css from './sidechat.module.css'
 
 const NOOP_UNSUBSCRIBE = (): void => {}
 
-export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal; closeSource: () => void; reflow: ReflowStore; annotations: AnnotationStore; renderConversation: RenderConversation }) {
+export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal; nativeAddress?: string; closeSource: () => void; reflow: ReflowStore; annotations: AnnotationStore; renderConversation: RenderConversation }) {
   useLocaleTick()
   const { ctx, scope, tab, visible } = props
   const meta = parseSideChatMeta(tab.meta)
@@ -177,7 +177,8 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   if (phase !== 'chat' || !childId || retained?.ctx !== ctx || retained.childId !== childId || retained.binding.session !== session) return <StateScreen title={t('preparing')} />
   const side: SideConversation = {
     reader: props.signal && boundarySeq !== undefined ? {
-      signal: props.signal, key: JSON.stringify([tab.id, meta.parentSessionId ?? scope.sessionId, childId, boundarySeq]),
+      signal: props.signal, address: props.nativeAddress,
+      key: JSON.stringify([tab.id, scope.sessionId, meta.parentSessionId ?? scope.sessionId, childId, boundarySeq]),
     } : undefined,
     sessionId: childId, parentSessionId: meta.parentSessionId ?? scope.sessionId, title: tab.title, boundarySeq, reflow: props.reflow, history, loadImage, progress, loadContext, loadError: boundaryError, loadProgressImage: context.loadProgressImage, contextPending: context.contextPending }
   const replies = finalReplies(messages, boundarySeq, new Set(chat?.getCompletedReplySeqs?.() ?? []))
