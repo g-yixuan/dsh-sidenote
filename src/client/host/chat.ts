@@ -1,4 +1,5 @@
 import { sidechatOf } from './sidechat.ts'
+import { conversationOf, type ChatPublication } from './chatProjection.ts'
 import type { Context, ConversationSnapshot, ObservableSnapshot, SessionBinding, SessionFace, SessionReference, UiConversationLike } from './contracts.ts'
 
 export interface ContextEvent {
@@ -23,6 +24,39 @@ export function unfinishedCompactionCut(session: SessionFace | undefined): numbe
   // command/done would otherwise look permanently pending in inherited history.
   const command = last.data.sourceCommandId === undefined ? undefined : entries.findLast(({ event }) => event.type === 'command/run' && event.data.commandId === last.data.sourceCommandId)?.event
   return (command?.seq ?? last.seq) - 1
+}
+
+/** A started turn can have claimed input without a durable user/message
+ * yet. The native fork cancels inherited inbox entries, so wait for that
+ * gap to close before choosing its cut. A request header also settles
+ * autonomous turns with no human input. Never wait on the model response. */
+export async function waitForTurnInput(session: SessionFace | undefined, signal?: AbortSignal): Promise<void> {
+  const source = contextEventSource(session)
+  if (!source) return
+  const opening = () => {
+    const { entries } = source.getSnapshot()
+    const last = entries.findLast(({ event }) => event.type === 'turn/start' || event.type === 'turn/end'
+      || event.type === 'request/header' || event.type === 'assistant/message'
+      || (event.type === 'user/message' && event.data.source?.kind === 'user'))
+    return last?.event.type === 'turn/start'
+  }
+  if (!opening()) return
+  await new Promise<void>((resolve, reject) => {
+    const finish = (error?: Error) => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      off()
+      if (error) reject(error)
+      else resolve()
+    }
+    const abort = () => finish(new DOMException('side chat fork aborted', 'AbortError'))
+    const check = () => { if (!opening()) finish() }
+    const timer = setTimeout(() => finish(new Error('主线输入尚未就绪，请重新打开侧聊')), 15_000)
+    const off = source.subscribe(check)
+    signal?.addEventListener('abort', abort, { once: true })
+    if (signal?.aborted) abort()
+    else check()
+  })
 }
 
 // The specialized RPC cannot request a cut before an unfinished /compact.
@@ -171,7 +205,7 @@ export interface ChatSource {
   getCompletedReplySeqs?(): readonly number[]
 }
 
-export interface ChatReplySnapshot {
+export interface ChatReplySnapshot extends ChatPublication {
   legacy?: ConversationSnapshot
   timeline: { turnOrder: readonly number[]; turns: ReadonlyMap<number, { end?: { data: { reason: { kind: string } } } }> }
   locations: { getTurn(turn: number): readonly string[] }
@@ -202,7 +236,7 @@ export function chatSourceOf(ctx: Context, binding: SessionBinding | undefined):
     if (typeof target?.getSnapshot === 'function' && typeof target.subscribe === 'function') {
       return {
         subscribe: fn => target.subscribe(fn),
-        getLegacy: () => (target.getSnapshot() as { legacy?: ConversationSnapshot } | undefined)?.legacy ?? null,
+        getLegacy: () => conversationOf(target.getSnapshot() as ChatPublication | undefined, session.sessionId),
         getCompletedReplySeqs: () => {
           const state = target.getSnapshot() as ChatReplySnapshot | undefined
           return state ? completedReplySeqsOf(state) : []

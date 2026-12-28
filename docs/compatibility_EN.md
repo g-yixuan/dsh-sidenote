@@ -15,6 +15,14 @@ The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-
 
 Use Node.js `^24.22.3 || >=26.13.1`. On macOS arm64 the bundled NEXT CLI installed the source build. The desktop test used a controlled model to check side chats, first-send handoff, message isolation and approvals. Other 0.2.3 builds and the Windows and Linux desktop apps have not been runtime-tested.
 
+### Development checks for 0.4
+
+The public installation range still excludes 0.4. The source build selects the official side chat controller using the host's fork capabilities. Side chats retain their native parent and hidden status. Saving as a regular session creates a separate copy. The host supplies global search results.
+
+[The default 0.4.0-alpha.1 profile](https://github.com/deepseek-ai/DeepSeek-Harness/blob/dsh-v0.4.0-alpha.1/packages/bundle/base/cordis.patch.yml) disables body indexing. Search covers titles and workspace names by default, so a missing body match alone cannot establish whether a copy is visible. Check the regular list, session IDs returned by native search and body matches separately with the host configuration unchanged.
+
+### Previous releases
+
 | Retired host | Installation to retain |
 |---|---|
 | DSH 0.2.2 (from rc.1) | Pin dsh-sidenote 0.8.12 |

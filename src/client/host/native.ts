@@ -19,7 +19,12 @@ export async function apply(ctx: NativeClient): Promise<() => Promise<void>> {
   }
   try {
     ui = ctx.inject([...inject, 'remote.sidechat'], scope => {
-      scope.effect(() => bindSidechat(scope, scope.remote.sidechat), 'dsh-sidenote: sidechat service')
+      const service = scope.remote.sidechat
+      // 0.4 exposes colon-qualified services and owns the precise cut on the host.
+      const nativeCut = !!scope.get('remote:sidechat')
+      scope.effect(() => bindSidechat(scope, {
+        nativeCut, fork: request => service.fork(request), archiveUnused: request => service.archiveUnused(request),
+      }), 'dsh-sidenote: sidechat service')
       applySidenote(scope)
     })
     await ui

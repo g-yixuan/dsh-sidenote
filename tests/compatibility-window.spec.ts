@@ -210,7 +210,7 @@ describe('current and alpha native host windows', () => {
     ['success', 'success', 'skipped', false],
     ['success', 'success', 'cancelled', false],
   ])('summary gate: ci=%s web=%s desktop=%s passes=%s', (ci, host, desktop, passes) => {
-    const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
+    const workflow = readFileSync('.github/workflows/ci.yml', 'utf8').replaceAll('\r\n', '\n')
     const gate = workflow.split('  host-compatibility:\n')[1]?.split('\n  host-discovery:')[0] ?? ''
     expect(gate).toContain('if: always()')
     expect(gate).toContain('needs: [ci, plugin-mount, desktop-mount]')

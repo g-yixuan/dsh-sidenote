@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives'
 import { IconChevronDownOutline14, IconCodeOutline16, IconThinkOutline16 } from '../host/icons.ts'
 import { t } from '../locales.ts'
+import { readingPosition, type Reader } from './reading.ts'
 import { conversationViewOf } from '../host/dom.ts'
 import { reasoningDisplayText } from '../host/reasoning.ts'
 import { SentContext, sentContextRule } from '../annotations/NativeUserContext.tsx'
@@ -52,50 +53,67 @@ const ProgressEntry = memo(function ProgressEntry({ entry, live, loadImage }: { 
 
 /** This region alone owns context scrolling. It never moves the native side
  * conversation, and it mounts even before that conversation has any messages. */
-export function ContextProgress({ id, history, entries, live, loading, error, onRetry, loadImage, loadProgressImage }: {
+export function ContextProgress({ reader, id, history, entries, live, loading, error, onRetry, loadImage, loadProgressImage }: {
+  reader?: Reader
   id: string; history: readonly ContextEntry[]; entries: readonly SnapshotEntry[]; live: boolean
   loading: boolean; error?: string; onRetry: () => void; loadImage?: (attachment: unknown) => Promise<string>; loadProgressImage?: (attachment: unknown) => Promise<string>
 }) {
   const root = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const follow = useRef(true)
+  const position = useMemo(() => readingPosition(reader), [reader?.signal, reader?.key])
   const [following, setFollowing] = useState(true)
   const updateAffordance = () => {
     const element = root.current
     setFollowing(!element || element.scrollHeight - element.scrollTop - element.clientHeight < 16)
   }
-  const pause = () => { follow.current = false; updateAffordance() }
+  const pause = () => { if (root.current) position.pause(root.current); updateAffordance() }
   const toLatest = () => {
-    follow.current = true; setFollowing(true)
+    position.resume(); setFollowing(true)
     if (root.current) { root.current.scrollTop = root.current.scrollHeight; root.current.focus({ preventScroll: true }) }
   }
   useLayoutEffect(() => {
-    if (follow.current && root.current) root.current.scrollTop = root.current.scrollHeight
+    if (root.current) position.layout(root.current)
     updateAffordance()
-  }, [history, entries, loading])
+  }, [history, entries, loading, position])
   useEffect(() => {
     const view = root.current ? conversationViewOf(root.current) : undefined
     const newerIntent = (event: Event) => { if (!root.current?.contains(event.target as Node)) pause() }
     for (const type of ['wheel', 'pointerdown', 'keydown']) view?.addEventListener(type, newerIntent, true)
-    return () => { for (const type of ['wheel', 'pointerdown', 'keydown']) view?.removeEventListener(type, newerIntent, true) }
-  }, [])
+    const element = root.current
+    element?.addEventListener('scrollend', position.endScroll)
+    const end = () => position.drag(false)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    return () => {
+      for (const type of ['wheel', 'pointerdown', 'keydown']) view?.removeEventListener(type, newerIntent, true)
+      element?.removeEventListener('scrollend', position.endScroll)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+    }
+  }, [position])
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => {
-      if (follow.current && root.current) root.current.scrollTop = root.current.scrollHeight
+      if (root.current) position.layout(root.current)
       updateAffordance()
     })
     if (content.current) observer.observe(content.current)
     return () => { observer.disconnect() }
-  }, [])
+  }, [position])
   return <section id={id} className={css.progress} aria-label={t('mainContext')} data-sidenote-context-section>
     <div ref={root} className={css.progressEntries} data-sidenote-context-progress tabIndex={0} role="region" aria-label={t('mainContext')}
-      onWheel={event => { if (event.deltaY < 0) pause() }}
-      onKeyDown={event => { if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) pause() }}
-      onPointerDown={event => { if ((event.target as Element).closest('summary')) pause() }}
+      onWheel={event => { if (event.deltaY < 0) pause(); position.manual(event.deltaY) }}
+      onKeyDown={event => {
+        if (['ArrowUp', 'PageUp', 'Home'].includes(event.key) || (event.key === ' ' && event.shiftKey)) {
+          pause(); position.manual(-1)
+        } else if (['ArrowDown', 'PageDown', 'End', ' '].includes(event.key)) position.manual(1)
+      }}
+      onPointerDown={event => {
+        if ((event.target as Element).closest('summary')) pause()
+        if (event.target === event.currentTarget || event.pointerType === 'touch') position.drag(true)
+      }}
       onScroll={event => {
-        const element = event.currentTarget
-        follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 16
-        setFollowing(follow.current)
+        position.scroll(event.currentTarget)
+        updateAffordance()
       }}>
       <div ref={content} className={css.progressContent}>
         <div data-sidenote-context-history>{history.map(entry => <ProgressEntry key={entry.key} entry={entry} live={false} loadImage={loadImage} />)}</div>

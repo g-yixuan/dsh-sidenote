@@ -179,7 +179,7 @@ function hostBundle(): UserConfig {
     format: ['esm'],
     platform: 'node',
     target: 'es2024',
-    external: [/^@deepseek-ai\/dsh-client-ui-sidechat(?:\/|$)/],
+    external: [/^(?:@deepseek-ai\/dsh-client-ui-sidechat|dsh-sidechat-controller-04)(?:\/|$)/],
     fixedExtension: false,
     dts: false,
     clean: false,

@@ -71,7 +71,8 @@
     "check:arch": "node scripts/check-arch.mjs"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.1"
+    "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.1",
+    "dsh-sidechat-controller-04": "npm:@deepseek-ai/dsh-client-ui-sidechat@0.4.0-rc.1"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0",

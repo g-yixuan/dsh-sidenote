@@ -3,6 +3,7 @@ import { rootContext } from './sidebar.ts'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { message: string } }
 export interface SidechatRemote {
+  readonly nativeCut?: boolean
   fork(request: { sessionId: string; titlePrefix: string }): Promise<Result<{ sessionId: string }>>
   archiveUnused(request: { sessionId: string }): Promise<Result<{ archived: boolean }>>
 }

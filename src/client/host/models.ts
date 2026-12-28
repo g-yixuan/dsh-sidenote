@@ -39,8 +39,14 @@ export function remoteSessionFace(ctx: Context): RemoteSessionModelFace | undefi
       continue // service absent
     }
     const face = candidate as { selectModel?: unknown; session?: { selectModel?: unknown } } | undefined
-    if (typeof face?.selectModel === 'function') return face as RemoteSessionModelFace
-    if (typeof face?.session?.selectModel === 'function') return face.session as RemoteSessionModelFace
+    const session = (typeof face?.selectModel === 'function' ? face : face?.session) as RemoteSessionModelFace | undefined
+    if (typeof session?.selectModel !== 'function') continue
+    if (typeof session.modelCatalog === 'function') return session
+    // 0.4 moved the catalog to the models namespace. Keep selection scoped
+    // to the session service and preserve the receiver of each RPC.
+    const models = ctx.get('remote:models') as { catalog?: RemoteSessionModelFace['modelCatalog'] } | undefined
+    if (typeof models?.catalog !== 'function') return session
+    return { selectModel: request => session.selectModel(request), modelCatalog: () => models.catalog!() }
   }
   return undefined
 }
