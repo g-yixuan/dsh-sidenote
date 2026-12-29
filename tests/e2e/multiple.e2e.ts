@@ -72,6 +72,7 @@ for (const real of [false, true]) test(`${real ? 'account Flash ' : ''}multiple:
   const reopenedA = await tabIdOf(side)
   await expect(tabOf(page, tabB)).toBeVisible()
   await restartHost(page)
+  await expect(page.locator('[data-conversation-session]').first()).toBeAttached({ timeout: 30_000 })
   await expect(side).toHaveAttribute('data-sidenote-chat-session', a)
   await expect(side.locator('[data-chat-flow-kind="user"]')).toContainText(questionA)
   await send(side, a, real ? '不要调用工具，只回复本会话之前读取的完整核验码。' : 'MULTI-A: continue after restart')

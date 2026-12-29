@@ -17,6 +17,7 @@
  * 使切换标签不等同于关闭，后台输入、运行与恢复继续使用原会话。
  */
 import { Component, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { sessionListOf } from '../host/sessionListSource.ts'
 import { IconNewChatOutline16 } from '../host/icons.ts'
 import type {
   Context,
@@ -187,7 +188,7 @@ function NativeSideChatBodyInner(props: NativeBodyInjected & NativeTabFrameworkP
 
   return (
     <div className={css.nativeHost} data-dsh-sidenote-native-host="">
-      <SideChatPanel ctx={ctx} store={undefined} scope={scope} tab={tab} visible={nativeTab.visible} signal={nativeTab.signal} closeSource={() => closeNativeTab(nativeTab)} reflow={reflow} annotations={annotations} renderConversation={(reference, side) => renderSideConversation(props, reference, side)} />
+      <SideChatPanel ctx={ctx} store={undefined} scope={scope} tab={tab} visible={nativeTab.visible} signal={nativeTab.signal} nativeAddress={nativeTab.navigation.address} closeSource={() => closeNativeTab(nativeTab)} reflow={reflow} annotations={annotations} renderConversation={(reference, side) => renderSideConversation(props, reference, side)} />
     </div>
   )
 }
@@ -220,9 +221,9 @@ function NativeSideChatTitle(props: NativeBodyInjected & NativeTabFrameworkProps
 /** 会话工作区根（better-sidebar useSessionCwd 同款）。 */
 function useSessionCwd(ctx: Context, sessionId: string): string | undefined {
   return useSyncExternalStore(
-    useMemo(() => (listener: () => void) => ctx.sessions.list.subscribe(listener), [ctx]),
+    useMemo(() => (listener: () => void) => sessionListOf(ctx).subscribe(listener), [ctx]),
     () => {
-      const row = ctx.sessions.list.getSnapshot().byId?.[sessionId]
+      const row = sessionListOf(ctx).getSnapshot().byId?.[sessionId]
       return (row as { cwd?: string } | undefined)?.cwd
     },
   )

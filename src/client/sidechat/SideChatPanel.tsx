@@ -4,6 +4,7 @@ import { Tooltip, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context, SessionBinding, SessionReference, TabComponentProps } from '../host/contracts.ts'
 import { focusMainComposer, focusSideComposer } from '../host/dom.ts'
 import { activeNativeTabOf } from '../host/tabs.ts'
+import { sessionListOf } from '../host/sessionListSource.ts'
 import { IconCopyOutline16 } from '../host/icons.ts'
 import { transcriptOf } from '../chat/transcript.ts'
 import { contextEventSource, loadForkBoundary, loadInheritedContext, sessionStatusSource } from '../host/chat.ts'
@@ -29,7 +30,7 @@ import css from './sidechat.module.css'
 
 const NOOP_UNSUBSCRIBE = (): void => {}
 
-export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal; closeSource: () => void; reflow: ReflowStore; annotations: AnnotationStore; renderConversation: RenderConversation }) {
+export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal; nativeAddress?: string; closeSource: () => void; reflow: ReflowStore; annotations: AnnotationStore; renderConversation: RenderConversation }) {
   useLocaleTick()
   const { ctx, scope, tab, visible } = props
   const meta = parseSideChatMeta(tab.meta)
@@ -57,7 +58,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
     void acquired?.ready.catch((error: unknown) => { if (active) setForkError(String(error)) })
     return () => { active = false; acquired?.release() }
   }, [ctx, childId])
-  const list = useSyncExternalStore(useCallback(notify => ctx.sessions.list.subscribe(notify), [ctx]), () => ctx.sessions.list.getSnapshot())
+  const list = useSyncExternalStore(useCallback(notify => sessionListOf(ctx).subscribe(notify), [ctx]), () => sessionListOf(ctx).getSnapshot())
   const binding = childId === undefined ? undefined : ctx.sessions.binding(childId)
   const session = binding?.session
   const phase = phaseOf({ childId, forkError, bound: session !== undefined, listPhase: list.phase, listed: childId !== undefined && list.byId?.[childId] !== undefined })
@@ -174,7 +175,12 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
   if (phase === 'fork-error') return <StateScreen title={t('forkErrorTitle')} detail={forkError ?? undefined} hint={t('forkErrorHint')} />
   if (phase === 'missing') return <StateScreen title={t('missingTitle')} detail={t('missingDetail')} hint={t('missingHint')} />
   if (phase !== 'chat' || !childId || retained?.ctx !== ctx || retained.childId !== childId || retained.binding.session !== session) return <StateScreen title={t('preparing')} />
-  const side: SideConversation = { sessionId: childId, parentSessionId: meta.parentSessionId ?? scope.sessionId, title: tab.title, boundarySeq, reflow: props.reflow, history, loadImage, progress, loadContext, loadError: boundaryError, loadProgressImage: context.loadProgressImage, contextPending: context.contextPending }
+  const side: SideConversation = {
+    reader: props.signal && boundarySeq !== undefined ? {
+      signal: props.signal, address: props.nativeAddress,
+      key: JSON.stringify([tab.id, scope.sessionId, meta.parentSessionId ?? scope.sessionId, childId, boundarySeq]),
+    } : undefined,
+    sessionId: childId, parentSessionId: meta.parentSessionId ?? scope.sessionId, title: tab.title, boundarySeq, reflow: props.reflow, history, loadImage, progress, loadContext, loadError: boundaryError, loadProgressImage: context.loadProgressImage, contextPending: context.contextPending }
   const replies = finalReplies(messages, boundarySeq, new Set(chat?.getCompletedReplySeqs?.() ?? []))
   const questions = pairQuestions(messages, boundarySeq)
   const windowState = contextEventSource(session)?.getSnapshot()

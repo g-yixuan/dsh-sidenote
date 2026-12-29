@@ -127,7 +127,8 @@ for (const withImage of [false, true]) test(`busy fork keeps the parent running 
   await model.click()
   await expect(mainSeat.getByRole('button', { name: /^(Select model|选择模型).*Controlled E2E/ })).toBeVisible()
   const mainInput = mainSeat.locator('[data-composer-input], textarea').first()
-  await mainInput.fill('main is still executing the busy fork request [e2e:hold]')
+  const busyPrompt = randomUUID() + ' main is still executing the busy fork request [e2e:hold]'
+  await mainInput.fill(busyPrompt)
   await mainInput.press('Enter')
   const mainStop = mainSeat.getByRole('button', { name: /^(Stop generating|停止生成)$/ })
   await expect(mainStop).toBeVisible()
@@ -149,10 +150,12 @@ for (const withImage of [false, true]) test(`busy fork keeps the parent running 
   await expect.poll(() => userMessagesOf(child).filter(text => text.includes('first accepted busy fork question'))).toHaveLength(1)
   const first = userMessagesOf(child).find(text => text.includes('first accepted busy fork question'))!
   expect(first.match(/<mainline-progress-snapshot /g)).toHaveLength(1)
-  const busyPrompt = 'main is still executing the busy fork request [e2e:hold]'
   const events = sessionEventsOf(child)
   const marker = events.findLast(e => e.type === 'session/end-seed' && e.data.inherited)!
-  const question = events.findLast(e => e.type === 'user/message' && e.seq < marker.seq)!
+  // Host reminders (e.g. ptc-mode) are also user/message events. The
+  // inherited question must be the most recent human input, by source.
+  const question = events.findLast(e => e.type === 'user/message' && e.data.source?.kind === 'user' && e.seq < marker.seq)!
+  expect(question.data.source.kind).toBe('user')
   expect(question.data.content).toContainEqual(expect.objectContaining({ text: busyPrompt }))
   expect(first).not.toContain(busyPrompt)
   expect(first).toContain('<note>busy fork annotation</note>')
@@ -163,6 +166,7 @@ for (const withImage of [false, true]) test(`busy fork keeps the parent running 
   await expect(input).toHaveText('')
   await expect(side.locator('[data-sidenote-main-context]')).toContainText(/As of|截至/)
   await expect(side.locator('[data-sidenote-context-progress]')).toContainText('main is still executing the busy fork request [e2e:hold]')
+  await expect(side.locator('[data-sidenote-context-progress]')).toContainText(busyPrompt)
   await expect(side.locator('[data-sidenote-progress-snapshot]')).not.toBeVisible()
 
   const sideStop = side.getByRole('button', { name: /^(Stop generating|停止生成)$/ })
@@ -176,6 +180,7 @@ for (const withImage of [false, true]) test(`busy fork keeps the parent running 
   await expect(side).toHaveAttribute('data-sidenote-chat-session', child)
   await expect(side.locator('[data-sidenote-main-context]')).toContainText(/As of|截至/)
   await expect(side.locator('[data-sidenote-context-progress]')).toContainText('main is still executing the busy fork request [e2e:hold]')
+  await expect(side.locator('[data-sidenote-context-progress]')).toContainText(busyPrompt)
 })
 
 test('busy fork after repeated steering keeps side messages and answers outside inherited history', async ({ page }) => {

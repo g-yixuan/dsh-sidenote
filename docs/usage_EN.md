@@ -36,7 +36,7 @@ Hidden side chats remain runnable. Reopen them from the recently closed entries 
 
 ## Select and annotate
 
-On DSH 0.3.x, the Sidenote toolbar offers **Quote**, **Add to conversation**, and **Ask in side chat** in the main conversation. Quote inserts a native quote block into the source conversation's composer, where you can add your question. Add to conversation opens the annotation editor so you can write notes for individual passages and send them together. Main and side chats share the same toolbar, annotation editor, and previews.
+On DSH 0.4.x, the Sidenote toolbar offers **Quote**, **Add to conversation**, and **Ask in side chat** in the main conversation. Quote inserts a native quote block into the source conversation's composer, where you can add your question. Add to conversation opens the annotation editor so you can write notes for individual passages and send them together. Main and side chats share the same toolbar, annotation editor, and previews.
 
 1. Select text in a completed assistant progress reply or final answer, including several reply bodies in the same turn.
 2. Choose to add it to the main conversation or ask in a side chat, then write a note.

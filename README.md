@@ -37,9 +37,9 @@ dsh plugin --profile web add dsh-sidenote
 
 打开 DSH Web，点击会话顶栏的 **「侧边」**，或划选一段回复开始。也可输入 `/side` 打开侧聊，用 `Alt+S` 切换主、侧输入焦点。
 
-支持安装到 **DSH 0.3.x**，含 alpha、beta、RC 和正式版。需 Node.js `^24.22.3 || >=26.13.1`。Web 全量验收基线为 0.3.0-rc.1，0.3.0-alpha.1 通过基础检查。DSH 0.2.2 请固定 `dsh-sidenote@0.8.12`，0.2.1 固定 `0.8.2`。详见[兼容政策](docs/compatibility.md)。
+支持安装到 **DSH 0.4.x**，含 alpha、beta、RC 和正式版。需 Node.js `^24.22.3 || >=26.13.1`。受控模型 Web 与原生桌面 CI 基线为 0.4.0-rc.1；真实模型专项待验证。DSH 0.3.x 请固定 `dsh-sidenote@0.8.13`，0.2.2 固定 `0.8.12`，0.2.1 固定 `0.8.2`。详见[兼容政策](docs/compatibility.md)。
 
-源码另行适配 DSH NEXT 2.0.26-next 内置的 `0.2.3-alpha.4`，仅限该精确版本。npm 上的 0.8.13 不含这项适配。
+保留 DSH NEXT 2.0.26-next 内置 `0.2.3-alpha.4` 的精确版本例外。
 
 ## 一个任务，容得下更多思路
 

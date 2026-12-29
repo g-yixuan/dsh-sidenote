@@ -1,16 +1,15 @@
 /** Only the controller owns the projection and its usage records. */
-import SidechatController from '@deepseek-ai/dsh-client-ui-sidechat'
-import { TYPERT } from '@deepseek-ai/dsh-client-ui-sidechat/typert'
-import { sidechatScope, type ForkScope } from './sidechat-scope.ts'
+import { sidechatScope, type ForkScope, type SessionController, withSideCut } from './sidechat-scope.ts'
 import { claimSidechat, type SidechatHost } from './ownership.ts'
 import { apply as applySidenote } from './index.ts'
 
 export { name, Config } from './index.ts'
-export const inject = ['typert', 'loader', 'sessionProjections', 'agents']
+export const inject = ['typert', 'loader', 'sessionProjections', 'agents', 'sessionController']
 
 interface Host extends SidechatHost, ForkScope {
   typert: { register(definition: unknown): void }
-  plugin(controller: typeof SidechatController): PromiseLike<unknown>
+  sessionController?: SessionController
+  plugin(controller: unknown): PromiseLike<unknown>
 }
 
 export async function apply(ctx: Host): Promise<void> {
@@ -18,8 +17,19 @@ export async function apply(ctx: Host): Promise<void> {
   const original = entry?.options
   try {
     await claimSidechat(ctx)
-    ctx.typert.register(TYPERT)
-    await sidechatScope(ctx).plugin(SidechatController)
+    // Each controller imports its own generation of the host APIs. Never load
+    // the other one, even transiently, on hosts missing those exports.
+    if (typeof ctx.sessionController?.forkSession === 'function') {
+      const { default: Controller } = await import('dsh-sidechat-controller-04')
+      const { TYPERT } = await import('dsh-sidechat-controller-04/typert')
+      ctx.typert.register(TYPERT)
+      await ctx.extend({ sessionController: withSideCut(ctx.sessionController) }).plugin(Controller)
+    } else {
+      const { default: Controller } = await import('@deepseek-ai/dsh-client-ui-sidechat')
+      const { TYPERT } = await import('@deepseek-ai/dsh-client-ui-sidechat/typert')
+      ctx.typert.register(TYPERT)
+      await sidechatScope(ctx).plugin(Controller)
+    }
     applySidenote(ctx)
   } catch (error) {
     // A failed host fiber can still advertise its UI. Withdraw only this

@@ -2,21 +2,24 @@
 
 [English](compatibility_EN.md) · 中文
 
-当前安装范围为 `0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0`。DSH 安装器和巡检都包含预发布版本。
+当前安装范围为 `0.2.3-alpha.4 || >=0.4.0-0 <0.5.0-0`。DSH 安装器和巡检都包含预发布版本。
 
-| 允许安装 | 完整 Web 验收 | 基础验证 |
+| 允许安装 | 受控模型 Web 验收 | 原生桌面验收 |
 |---|---|---|
-| 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
-| 0.2.3-alpha.4（NEXT） | — | Web 受控模型回归、macOS arm64 桌面实测 |
+| 0.4.x | alpha.1、alpha.2、alpha.3、rc.1 | rc.1：Windows x64、macOS arm64 |
+| 0.2.3-alpha.4（NEXT） | 受控回归 | 既有 macOS arm64 桌面实测 |
 
-基础检查覆盖真实安装、分叉、问答回流和跨浏览器找回。官方 Desktop 在 macOS arm64 0.3.0-rc.1 上验证原生流程和独立状态服务。
+使用 Node.js `^24.22.3 || >=26.13.1`。0.4.0-rc.1 是固定 CI 基线（`ciBaseline`），真实模型专项尚待验证，因此不写入 `verified`。其余 0.4.x 的准入不等于完整验收。保留旧 NEXT 精确内核例外。
 
-源码另行适配 DSH NEXT 2.0.26-next 内置的 `0.2.3-alpha.4`，仅限该精确版本。npm 上的 0.8.13 不含这项适配。
+源码按宿主分叉能力选择官方侧聊控制器，侧聊保留原生父会话和隐藏身份。保存为普通会话会创建单独副本。全局搜索结果由宿主提供，完整正文索引隔离尚未证实。
 
-使用 Node.js `^24.22.3 || >=26.13.1`。在 macOS arm64 上，NEXT 的内置 CLI 已实装源码包，桌面端用受控模型检查了侧聊、首问切换、消息隔离和审批。其他 0.2.3 构建、Windows 和 Linux 桌面端未做运行验证。
+[0.4.0-alpha.1 的默认配置](https://github.com/deepseek-ai/DeepSeek-Harness/blob/dsh-v0.4.0-alpha.1/packages/bundle/base/cordis.patch.yml)关闭正文索引。该版本默认可按标题和工作区名称搜索，仅凭正文搜不到副本无法判断副本是否可见。验证时分别检查普通列表、原生搜索返回的会话 ID 和正文命中，保持宿主配置不变。
+
+### 历史版本
 
 | 窗口外宿主 | 停留方式 |
 |---|---|
+| DSH 0.3.x | 固定 dsh-sidenote 0.8.13 |
 | DSH 0.2.2（rc.1 起） | 固定 dsh-sidenote 0.8.12 |
 | DSH 0.2.1（rc.2 起） | 固定 dsh-sidenote 0.8.2 |
 | DSH 0.2.0-rc.2 | 固定 dsh-sidenote 0.7.6 |
@@ -34,8 +37,8 @@
 
 ```bash
 pnpm build && pnpm pack
-DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount
-DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount --smoke
+DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount
+DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount --smoke
 ```
 
 测试通过 CLI 在隔离环境安装、卸载和重装。默认先装官方侧聊，`last` 反转安装顺序。可设置 `DSH_E2E_BROWSER_CHANNEL=msedge`。
@@ -46,17 +49,17 @@ DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --pa
 
 ## 旧用户如何停留
 
-DSH 0.2.2（rc.1 起）请固定最后兼容版本。
+DSH 0.3.x 请固定最后兼容版本。
 
 ```bash
-dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
+dsh plugin --profile web add --save-exact dsh-sidenote@0.8.13
 ```
 
 更早的 0.1 宿主按上表固定 0.6.5。这会在 profile 写入精确依赖，避免按宽泛依赖范围跨过兼容边界。升级到窗口内宿主后，再安装该宿主兼容的新版插件。
 
 机制分三层：
 
-- **仓库**通过 `dshSupport.series` 声明安装系列，`pinned` 另列逐一检查的精确版本，`verified` 只保存有完整证据的版本。`node scripts/host-window.mjs` 核对两处 engines 和 UI primitives peer，并生成精确矩阵。
+- **仓库**通过 `dshSupport.series` 声明安装系列，`pinned` 另列逐一检查的精确版本，`ciBaseline` 指定当前必跑的精确受控 CI 基线，`verified` 只保存有完整证据的版本。`node scripts/host-window.mjs` 核对两处 engines 和 UI primitives peer，并生成精确矩阵。
 - **npm**保留旧包，`latest` 指向当前插件发行版。dist-tag 是版本别名，不按宿主自动选择，不需要下架旧包或另建包名。
 - **DSH 安装器／市场**执行包中声明的范围。0.2.1 市场可从完整索引筛选兼容发行版；CLI 直接安装不兼容目标会拒绝或恢复旧安装，不承诺遍历 npm 全部历史版本。更早安装器的自动回退不作保证。
 
@@ -82,7 +85,7 @@ dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 
 ## 验收与滚动准入
 
-每个 PR 运行 `ci` 和所有单独指定的内核、已验证清单两端的宿主检查，由 `host-compatibility` 汇总。详见[维护流程](maintaining.md)。
+每个 PR 运行 `ci` 和所有单独指定的内核、CI 基线与已验证清单两端的宿主检查，由 `host-compatibility` 汇总。详见[维护流程](maintaining.md)。
 
 每日巡检按 npm 的 latest、next、alpha 标签和已发布版本发现新增宿主，每周检查范围内全部版本。未验证的版本允许安装，遇到不兼容时经 PR 修复或明确收窄范围。
 
@@ -91,8 +94,8 @@ dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 用 `pnpm test:compat` 确认拒装不兼容更新后可以恢复原包。先运行 `pnpm build && pnpm pack`，再验证旧版宿主回退。
 
 ```bash
-DSH_CMD="npx -y --package @deepseek-ai/dsh@0.2.2-rc.5 dsh" \
-DSH_COMPAT_BASELINE=dsh-sidenote@0.8.12 \
+DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" \
+DSH_COMPAT_BASELINE=dsh-sidenote@0.8.13 \
 DSH_COMPAT_REJECTED="file:$PWD/dsh-sidenote-$(node -p 'require("./package.json").version').tgz" \
 pnpm test:compat
 ```

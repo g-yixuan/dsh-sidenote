@@ -63,6 +63,9 @@ test('copy side session ID: first-send handoff, independent tabs, clipboard and 
   const tabA = (await tabIdOf(side))!
   await expect(side.getByRole('button', { name: stopName })).toBeVisible()
   await copyId(a)
+  // Stopping before user/message returns the unconsumed hold prompt to
+  // the native queue. Wait for this exact child to consume it once.
+  await expect.poll(() => userMessagesOf(a).filter(text => text.endsWith('First side message [e2e:hold]'))).toHaveLength(1)
   await side.getByRole('button', { name: stopName }).click()
   await expect(side.getByRole('button', { name: stopName })).toHaveCount(0)
   await send(side, markerA); await completed(side, a, markerA)

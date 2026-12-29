@@ -249,6 +249,7 @@ test('side history: retains more than five, searches, confirms removal and reope
   await expect(menu).toHaveCount(0)
   await expect(inputOf(mainOf(page))).toBeFocused()
   await page.reload()
+  await expect(mainOf(page)).toBeAttached({ timeout: 30_000 })
   await expect(inputOf(mainOf(page))).toBeVisible()
   await inputOf(mainOf(page)).fill('/side')
   await inputOf(mainOf(page)).press('Enter')

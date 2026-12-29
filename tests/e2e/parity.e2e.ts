@@ -1,7 +1,25 @@
 import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { createHostApi } from './host'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { dragText, openGeneralSettings, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sideChatOf, userMessagesOf, userMessageContentsOf, sessionEventsOf } from './journey'
+
+/** Theme and locale writes are optimistic. Wait for the real profile to
+ * acknowledge each selection before the next change or a page reload. */
+async function savedPreference(ns: string, expected: string) {
+  const api = await createHostApi()
+  try {
+    await expect.poll(async () => {
+      const res = await api.post('/api/settings/describe', {
+        data: { type: 'client-request', rpcId: randomUUID(), method: 'settings/describe', payload: { args: {} } },
+      })
+      const body = await res.json()
+      const row = body.result?.value?.namespaces?.find((item: { ns: string }) => item.ns === ns)
+      return row?.value?.preference
+    }, { timeout: 15_000 }).toBe(expected)
+  } finally { await api.dispose() }
+}
 
 test.beforeAll(registerSeedWorkspace)
 test.afterEach(async ({ page }, info) => {
@@ -150,8 +168,10 @@ test('context-preview: horizontal chips reveal full editable details on hover wi
   try {
     await openGeneralSettings(page)
     await settings.getByRole('button', { name: /^(Dark|深色)$/ }).click()
+    await savedPreference('ui-theme', 'dark')
     await settings.getByRole('button', { name: /^(English|中文)$/ }).click()
     await page.getByRole('menuitem', { name: '中文', exact: true }).click()
+    await savedPreference('locale', 'zh')
     await settings.getByRole('button', { name: /^(Close(?: settings)?|关闭(?:设置)?)$/i }).click()
     await page.setViewportSize({ width: 1120, height: 800 })
     await annotations.hover()
@@ -167,7 +187,9 @@ test('context-preview: horizontal chips reveal full editable details on hover wi
     if (!await settings.isVisible()) await openGeneralSettings(page)
     await settings.getByRole('button', { name: /^(English|中文)$/ }).click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
+    await savedPreference('locale', 'en')
     await settings.getByRole('button', { name: /^(Light|浅色)$/ }).click()
+    await savedPreference('ui-theme', 'light')
     await settings.getByRole('button', { name: /^(Close(?: settings)?|关闭(?:设置)?)$/i }).click()
   }
   await annotations.hover()
@@ -226,7 +248,7 @@ test('commands: native slash completion and file references work inside the chil
   const side = sideChatOf(page)
   const input = side.locator('[data-composer-input]')
   await input.fill('/go')
-  await page.getByRole('option', { name: /^goal\b/i }).click()
+  await page.getByRole('option', { name: /^(?:目标 )?goal\b/i }).click()
   await expect(input.locator('[data-composer-command="goal"]')).toBeVisible()
   await input.press('ControlOrMeta+A')
   await input.press('Backspace')
@@ -272,8 +294,10 @@ test('appearance: native typography, dark theme and Chinese controls remain alig
   try {
     await openGeneralSettings(page)
     await settings.getByRole('button', { name: /^(Dark|深色)$/ }).click()
+    await savedPreference('ui-theme', 'dark')
     await settings.getByRole('button', { name: /^(English|中文)$/ }).click()
     await page.getByRole('menuitem', { name: '中文', exact: true }).click()
+    await savedPreference('locale', 'zh')
     await settings.getByRole('button', { name: /^(Close(?: settings)?|关闭(?:设置)?)$/i }).click()
     await page.setViewportSize({ width: 1000, height: 800 })
     await expect(body).toHaveAttribute('data-ds-dark-theme', '')
@@ -289,7 +313,9 @@ test('appearance: native typography, dark theme and Chinese controls remain alig
     if (!await settings.isVisible()) await openGeneralSettings(page)
     await settings.getByRole('button', { name: /^(English|中文)$/ }).click()
     await page.getByRole('menuitem', { name: 'English', exact: true }).click()
+    await savedPreference('locale', 'en')
     await settings.getByRole('button', { name: /^(Light|浅色)$/ }).click()
+    await savedPreference('ui-theme', 'light')
     await settings.getByRole('button', { name: /^(Close(?: settings)?|关闭(?:设置)?)$/i }).click()
     await expect(body).not.toHaveAttribute('data-ds-dark-theme', '')
     await expect(body).toHaveCSS('background-color', 'rgb(255, 255, 255)')

@@ -7,7 +7,7 @@ These rules apply to maintainers with write, merge, or release access and the ag
 ## Development and merging
 
 - `main` is the single development branch. Features, fixes, documentation, CI, dependencies, and versions all use topic branches and PRs. Maintainers and agents follow the same rules.
-- Before merging, `ci` and the fixed `host-compatibility` summary must pass. The summary requires the pinned core and every minimum/latest verified `plugin-mount` in the supported minor series, and rejects failed, cancelled or skipped dependencies. Review threads must be addressed and the branch compatible with main. `host-canary` tracks latest / next / alpha drift separately and is not required on every PR.
+- Before merging, `ci` and the fixed `host-compatibility` summary must pass. The summary requires the pinned core, the CI baseline, and every minimum/latest verified `plugin-mount` in the supported minor series, and rejects failed, cancelled or skipped dependencies. Review threads must be addressed and the branch compatible with main. `host-canary` tracks latest / next / alpha drift separately and is not required on every PR.
 - Do not push directly to, force-push, or delete `main`. Manual publishing cannot replace merge checks. Urgent fixes still use small PRs. Fix CI failures or publicly explain a targeted rule adjustment; do not routinely ignore failed checks.
 - Maintainers review the problem, scope, regression risks, and validation evidence. External PRs need maintainer review. While there is one maintainer, their own PRs may merge after self-review and all required checks; a mandatory second-person approval would block development.
 - GitHub currently requires zero independent approvals while still enforcing PRs, CI, and resolved review threads. Once there are at least two active, reliable maintainers, require one approval and have another maintainer review an author's own PR.
@@ -20,7 +20,7 @@ Host validation uses the same core journey across versions: a real child fork, u
 
 Each CI combination saves `test-results/host-inventory.json`, screenshots, and failure logs. The inventory checks the exact CLI, active client bundle versions, resolved host dependencies, and this plugin build's digest. Unreadable component versions remain unknown; the CLI and devDependencies are not substitutes. A stale installed build is rejected before browser journeys and checked again afterward. Set `DSH_EXPECTED_VERSION` for a manually pinned run: the script rejects a mismatch or missing command instead of falling back to latest.
 
-Every PR, main push and canary runs the signed macOS arm64 Desktop app in isolated home and profile directories. The 0.3.0-rc.1 native journey observes the host’s dedicated session status service while checking /side, first-send handoff, approvals, prompts and completion notices. Run `pnpm test:desktop` locally. See `test-results/desktop/` for evidence. Canaries also check stable and nightly feeds for new in-range Desktop versions.
+Every PR, main push and canary runs the signed macOS arm64 Desktop app in isolated home and profile directories. The 0.4.0-rc.1 native journey observes the host’s dedicated session status service while checking /side, first-send handoff, approvals, prompts and completion notices. Run `pnpm test:desktop` locally. See `test-results/desktop/` for evidence. Canaries also check stable and nightly feeds for new in-range Desktop versions.
 
 Optional host services can arrive after plugin startup, and direct access to a same-named property can be subject to Cordis injection guards. For services that need registration or subscription, use lifecycle-aware dynamic injection and add contract regressions for late arrival, removal or recreation. Changes to windows, session switching or inputs should also be exercised in real-host journeys.
 
@@ -36,9 +36,9 @@ When handing off a local browser environment for acceptance, create the examples
 
 Before handoff, use the target browser to create and send annotations within the same conversation, confirm that gray source badges remain, open each badge to check its quote and note, then reload and revisit the source to verify anchoring. Main-to-side selections must leave no source badge in either window while retaining complete quotes and notes in the target side chat’s annotation chip and sent-message preview. Check that the target browser's saved annotation count and states match the examples, and record the actual address and build digest. Record temporary Playwright browser validation separately.
 
-Install on **DSH 0.3.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Full Web validation targets 0.3.0-rc.1. Version 0.3.0-alpha.1 passed basic checks. Pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](compatibility_EN.md).
+Install on **DSH 0.4.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Controlled-model Web and native Desktop CI target 0.4.0-rc.1; real-model validation is pending. Pin `dsh-sidenote@0.8.13` on 0.3.x, `0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](compatibility_EN.md).
 
-The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-next. The published 0.8.13 package does not include this change.
+Retains the exact `0.2.3-alpha.4` core exception for DSH NEXT 2.0.26-next.
 
 The installation range follows the host minor series. Daily checks discover patch and prerelease builds. Weekly checks cover every published build in range. Update all three declarations, CI and both guides by PR when moving to another minor or adding full validation evidence.
 

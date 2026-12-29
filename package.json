@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidenote",
-  "version": "0.8.13",
+  "version": "0.8.14",
   "description": "Follow the tangent. Keep the thread. Annotate, explore on the side, and bring answers back to DeepSeek Harness. / 思路可以分岔，主线始终向前。划选注释、侧边追问，再把结论带回正在推进的任务。",
   "icon": "docs/assets/logo.svg",
   "type": "module",
@@ -21,7 +21,7 @@
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0"
+    "dsh": "0.2.3-alpha.4 || >=0.4.0-0 <0.5.0-0"
   },
   "dsh": {
     "bundle": {
@@ -38,15 +38,14 @@
       "platform": "web"
     },
     "engines": {
-      "dsh": "0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0"
+      "dsh": "0.2.3-alpha.4 || >=0.4.0-0 <0.5.0-0"
     }
   },
   "dshSupport": {
-    "series": "0.3",
+    "series": "0.4",
     "pinned": ["0.2.3-alpha.4"],
-    "verified": [
-      "0.3.0-rc.1"
-    ]
+    "ciBaseline": "0.4.0-rc.1",
+    "verified": []
   },
   "files": [
     "lib/index.js",
@@ -71,10 +70,11 @@
     "check:arch": "node scripts/check-arch.mjs"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.1"
+    "@deepseek-ai/dsh-client-ui-sidechat": "0.3.0-rc.1",
+    "dsh-sidechat-controller-04": "npm:@deepseek-ai/dsh-client-ui-sidechat@0.4.0-rc.1"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.4 || >=0.4.0-0 <0.5.0-0",
     "cordis": "^4.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

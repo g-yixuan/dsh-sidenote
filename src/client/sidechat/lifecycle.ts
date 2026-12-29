@@ -25,7 +25,7 @@ export { openSession } from '../host/navigation.ts'
 import { readModelSelection, writeModelSelection } from '../host/models.ts'
 export { projectedModelSelection, remoteSessionFace, readModelSelection, writeModelSelection, readModelName, listModels, switchModel } from '../host/models.ts'
 
-import { chatSourceOf, inheritedBoundarySource, retainSession, sidechatCut, unfinishedCompactionCut } from '../host/chat.ts'
+import { chatSourceOf, inheritedBoundarySource, retainSession, sidechatCut, unfinishedCompactionCut, waitForTurnInput } from '../host/chat.ts'
 export { chatSourceOf, retainSession } from '../host/chat.ts'
 
 /** 主线运行或等待交互时，首条侧聊消息补充 fork 切点之后的进展。 */
@@ -83,7 +83,8 @@ export async function forkAndRegister(ctx: Context, parentSessionId: string, tab
   if (signal?.aborted === true) throw new DOMException('side chat fork aborted', 'AbortError')
   const service = sidechatOf(ctx)
   const parent = ctx.sessions.binding(parentSessionId)?.session
-  const compactionCut = service ? await sidechatCut(parent, signal) : unfinishedCompactionCut(parent)
+  if (service) await waitForTurnInput(parent, signal)
+  const compactionCut = service?.nativeCut ? undefined : service ? await sidechatCut(parent, signal) : unfinishedCompactionCut(parent)
   if (signal?.aborted) throw new DOMException('side chat fork aborted', 'AbortError')
   const busy = sessionBusyOf(ctx, parentSessionId) || compactionCut !== undefined
   let boundarySeq: number | undefined

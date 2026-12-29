@@ -14,6 +14,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { sessionListOf } from '../host/sessionListSource.ts'
 import { IconCheckOutline16, IconTrashOutline16 } from '../host/icons.ts'
 import type { Context } from '../host/contracts.ts'
 import { currentSessionIdOf } from '../host/currentSession.ts'
@@ -110,8 +111,8 @@ function AnnotateOverlayInner({ ctx, store, controller, preferences }: OverlayPr
     () => store.getSnapshot(),
   )
   const sessionList = useSyncExternalStore(
-    useCallback((cb: () => void) => ctx.sessions.list.subscribe(cb), [ctx]),
-    () => ctx.sessions.list.getSnapshot(),
+    useCallback((cb: () => void) => sessionListOf(ctx).subscribe(cb), [ctx]),
+    () => sessionListOf(ctx).getSnapshot(),
   )
   // 0.1.7 的 SessionListState 已无 current——双源（list.current / DOM
   // data-conversation-session）。uSES 订阅仍保留，驱动会话切换后的重读。

@@ -1,4 +1,6 @@
 import { chromium, expect as baseExpect, test, type Page } from '@playwright/test'
+import { windowsJourneys } from './desktop-windows'
+import { desktopReading } from './reader'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -24,6 +26,8 @@ async function dismissDesktopWelcome(page: Page) {
 }
 
 test('Desktop native slash, fork handoff, interactions and completion', async ({}, info) => {
+  const extended = process.platform === 'win32' && process.env.DSH_E2E_WINDOWS_EXTENDED === '1'
+  test.setTimeout(extended ? 720_000 : 360_000)
   const browser = await chromium.connectOverCDP(cdp!)
   const context = browser.contexts()[0]!
   let page: Page | undefined
@@ -74,7 +78,7 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     await expect(pending).toBeVisible()
     await expect(main.getByRole('region', { name: 'Which native layout should we use?' })).toBeVisible()
     if (dedicated) await expect.poll(async () => Number(await page!.locator('html').getAttribute('data-sidenote-status-updates') ?? 0)).toBeGreaterThan(statusUpdates)
-    await page.screenshot({ path: info.outputPath('parent-question.png') })
+    await page.screenshot({ timeout: 45_000, path: info.outputPath('parent-question.png') })
     await main.getByRole('radio', { name: 'Compact', exact: true }).check()
     await main.getByRole('button', { name: /^(Submit|提交)$/ }).click()
     const idle = side.getByRole('button', { name: /^(Main.*idle|主线：空闲)$/i })
@@ -88,29 +92,35 @@ test('Desktop native slash, fork handoff, interactions and completion', async ({
     const child = (await side.getAttribute('data-sidenote-chat-session'))!
     const toast = page.getByRole('alert').filter({ hasText: /回复完成|finished replying/i })
     await expect(toast).toBeVisible({ timeout: 30_000 })
-    await page.screenshot({ path: info.outputPath('side-completion.png') })
+    await page.screenshot({ timeout: 45_000, path: info.outputPath('side-completion.png') })
     await expect.poll(() => userMessagesOf(child).filter(text => text.endsWith(question)).length).toBe(1)
     await expect.poll(() => sessionEventsOf(child).at(-1)?.data.reason?.kind).toBe('completed')
     expect(userMessagesOf(parentId).some(text => text.includes(question))).toBe(false)
     await copy.click()
     await expect(page.getByText(/^(Session ID copied|会话 ID 已复制)$/)).toBeVisible()
-    await expect.poll(() => execFileSync('pbpaste', { encoding: 'utf8' })).toBe(child)
-    await page.screenshot({ path: info.outputPath('side-copy-id.png') })
+    await expect.poll(() => process.platform === 'win32'
+      ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Console]::Write((Get-Clipboard -Raw))'], { encoding: 'utf8', windowsHide: true })
+      : execFileSync('pbpaste', { encoding: 'utf8' })).toBe(child)
+    await page.screenshot({ timeout: 45_000, path: info.outputPath('side-copy-id.png') })
 
     await mainInput.fill('Desktop parent approval [e2e:approval]'); await mainInput.press('Enter')
     const allow = main.getByRole('button', { name: /^(Allow once|Allow this time|允许一次|仅本次允许)$/i })
     await expect(allow).toBeVisible()
     await expect(pending).toBeVisible()
-    await page.screenshot({ path: info.outputPath('parent-approval.png') })
+    await page.screenshot({ timeout: 45_000, path: info.outputPath('parent-approval.png') })
     await allow.click()
     await expect(idle).toBeVisible()
     await expect.poll(() => sessionEventsOf(parentId).at(-1)?.data.reason?.kind).toBe('completed')
+    await test.step('reading position through native reply completion', () => desktopReading(page!, side, info))
+    if (extended) await windowsJourneys(page, main, parentId, info)
     verifyInventory()
     expect(errors).toEqual([])
   } finally {
     writeFileSync(info.outputPath('renderer-errors.json'), JSON.stringify(errors, null, 2))
     if (page && !page.isClosed()) {
-      await page.screenshot({ path: info.outputPath('desktop-final.png') })
+      await page.bringToFront()
+      await page.mouse.move(1, 1)
+      await page.screenshot({ animations: 'disabled', timeout: 45_000, path: info.outputPath('desktop-final.png') })
       await info.attach('desktop-tree', { body: await page.locator('body').ariaSnapshot(), contentType: 'text/plain' })
     }
     await browser.close()

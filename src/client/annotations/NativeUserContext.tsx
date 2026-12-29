@@ -2,6 +2,7 @@ import { createElement, useEffect, useId, useLayoutEffect, useMemo, useRef, useS
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Context, UiConversationLike } from '../host/contracts.ts'
+import { conversationOf, type ChatPublication } from '../host/chatProjection.ts'
 import { conversationViewOf, isPendingContextSurface, mountUserBubbleAddon, pendingTextNodes, pendingTextSurfaces, queuedTextSurfaces } from '../host/dom.ts'
 import { IconChevronDownOutline14, IconListPenOutline16, IconShareOutline16 } from '../host/icons.ts'
 import { splitProtocolPrefix, splitSnapshotPrefix, type ProtocolPrefix } from './format.ts'
@@ -14,7 +15,7 @@ import css from './annotations.module.css'
 interface HistoryNode { kind: string; seq: number; source?: { kind?: string }; content?: readonly { type: string; text?: string }[] }
 interface UserProps {
   node: { data: { seq: number; content: readonly { type: string; text?: string }[] } }
-  useChat<T>(select: (state: { legacy: { nodes: readonly HistoryNode[] } }) => T): T
+  useChat<T>(select: (state: ChatPublication) => T): T
 }
 interface Entry { component: ComponentType<UserProps>; options: { key?: string } }
 const CONTEXT_NODE = 'dsh-sidenote-context'
@@ -257,8 +258,8 @@ export function registerUserContext(ctx: Context): void {
           if (!['user', 'steering'].includes(entry.options.key ?? '') || patched.has(entry)) continue
           const Original = entry.component
           function ContextUser(props: UserProps) {
-            const nodes = props.useChat(state => state.legacy.nodes)
-            const injected = injectedReflowPrefix(nodes, props.node.data.seq)
+            const nodes = props.useChat(state => conversationOf(state)?.nodes)
+            const injected = injectedReflowPrefix((nodes ?? []) as readonly HistoryNode[], props.node.data.seq)
             const blocks = props.node.data.content
             const at = blocks.findIndex(block => block.type === 'text')
             const text = blocks[at]?.text ?? ''

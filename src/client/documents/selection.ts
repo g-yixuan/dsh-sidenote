@@ -1,4 +1,4 @@
-import { documentRegionOf, documentTextAllowed } from '../host/documents.ts'
+import { documentRegionOf, documentTextAllowed, editorSelection, PDF_TEXT, pdfPageOf } from '../host/documents.ts'
 import { quoteNodeVisible } from '../host/dom.ts'
 import { selectedQuoteText } from '../annotations/source.ts'
 
@@ -8,6 +8,10 @@ export function captureDocumentSelection(sessionId: string) {
   const range = selection.getRangeAt(0)
   const region = documentRegionOf(range, sessionId)
   if (!region) return null
+  if (region.code && region.body.matches('.cm-content')) {
+    const text = editorSelection(region.body)
+    return text?.trim() ? { ...region, text, range: range.cloneRange(), sessionId } : null
+  }
   const walker = document.createTreeWalker(region.body, NodeFilter.SHOW_TEXT)
   const pieces: string[] = [], pages: number[] = []
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
@@ -17,19 +21,22 @@ export function captureDocumentSelection(sessionId: string) {
     const text = node.data.slice(start, end)
     if (!text) continue
     if (!documentTextAllowed(node, region.pdf)) {
-      if (region.pdf && text.trim() && !node.parentElement?.closest('[data-pdf-text]')) return null
+      if (region.pdf && text.trim() && !node.parentElement?.closest(PDF_TEXT)) return null
       continue
     }
     pieces.push(text)
     if (region.pdf && text.trim()) {
-      const page = Number(node.parentElement?.closest<HTMLElement>('[data-pdf-page]')?.dataset.pdfPage)
+      const page = pdfPageOf(node)
       if (!Number.isSafeInteger(page) || page < 1) return null
       pages.push(page)
     }
   }
   const projected = pieces.join('')
   if (!projected.trim()) return null
-  const text = selectedQuoteText(range, selection.toString(), projected)
+  // Chromium's rendered selection collapses consecutive blank highlighted lines.
+  // The preformatted code body contains the actual separators between spans.
+  const text = region.code && region.body.hasAttribute('data-code-block-content')
+    ? projected : selectedQuoteText(range, selection.toString(), projected)
   if (!text.trim()) return null
   return { ...region, range: range.cloneRange(), text, sessionId,
     source: { ...region.source, ...(pages.length ? { pageStart: Math.min(...pages), pageEnd: Math.max(...pages) } : {}) } }

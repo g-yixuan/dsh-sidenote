@@ -38,6 +38,8 @@ test('diagnostics have no user setting and require a developer opt-in confined t
   await expect(dialog).not.toBeVisible()
   await expect(entry(page)).toBeFocused()
   await page.reload()
+  // A restored sidebar can paint while the workspace and session header are still blank.
+  await expect(page.locator('[data-chat-flow-kind="assistant-step"]').first()).toBeAttached({ timeout: 30_000 })
   await expect(entry(page)).toBeVisible()
   const other = await page.context().newPage()
   try {
