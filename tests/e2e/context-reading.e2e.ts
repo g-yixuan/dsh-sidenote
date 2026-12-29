@@ -81,10 +81,15 @@ test('context expansion lands at the latest inherited message, with older histor
   await page.mouse.wheel(0, -260)
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeLessThan(top - 100)
   const readingTop = await scroll.evaluate(el => el.scrollTop)
-  await expect(stop).toHaveCount(0, { timeout: 45_000 })
   // A disappearing stop button can be the old view unmounting. Require
-  // the restored rows and a settled reading position as well.
+  // durable completion of this turn before checking the restored view.
   try {
+    const turn = sessionEventsOf(childId!).findLast(event => event.type === 'turn/start')!
+    await expect(stop).toHaveCount(0, { timeout: 45_000 })
+    await expect.poll(() => sessionEventsOf(childId!).find(event =>
+      event.seq > turn.seq && event.type === 'turn/end')?.data.reason.kind, { timeout: 45_000 }).toBe('completed')
+    await expect(side).toHaveAttribute('data-sidenote-chat-session', childId!)
+    expect(await tabId()).toBe(originalTab)
     await expect(latest).toBeAttached()
     await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeCloseTo(readingTop, 0)
     await page.waitForTimeout(500)

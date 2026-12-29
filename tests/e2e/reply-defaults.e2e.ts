@@ -14,8 +14,14 @@ interface SettingsRow { ns: string; revision: number; value: Record<string, unkn
 async function settings<T>(method: 'describe' | 'mutate', args: Record<string, unknown> = {}): Promise<T> {
   const api = await createHostApi()
   try {
-    const response = await api.post(`/api/settings/${method}`, {
+    const request = () => api.post(`/api/settings/${method}`, {
       data: { type: 'client-request', rpcId: randomUUID(), method: `settings/${method}`, payload: { args } },
+    })
+    // The host can reset a settings connection during reconfiguration. Never replay writes.
+    const response = await request().catch(async (error: unknown) => {
+      if (method !== 'describe' || !(error instanceof Error) || !/\bECONNRESET\b/.test(error.message)) throw error
+      await test.info().attach('settings-describe-retry', { body: 'ECONNRESET', contentType: 'text/plain' })
+      return request()
     })
     expect(response.ok()).toBe(true)
     const body = await response.json()
