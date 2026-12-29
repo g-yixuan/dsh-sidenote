@@ -12,20 +12,21 @@ const support = manifest.dshSupport
 assert(support && typeof support === 'object', 'Missing dshSupport series window')
 function windows(support) {
   if (support.series !== undefined) {
-    assert.deepEqual(Object.keys(support).filter(key => key !== 'pinned').sort(), ['series', 'verified'])
-    const { series, verified, pinned = [] } = support
+    assert.deepEqual(Object.keys(support).filter(key => key !== 'pinned' && key !== 'ciBaseline').sort(), ['series', 'verified'])
+    const { series, verified, pinned = [], ciBaseline } = support
     const base = `${series}.0`
     const minimum = `${base}-0`
     assert(typeof series === 'string' && semver.valid(minimum) === minimum, 'Expected a major.minor series')
     const window = `>=${minimum} <${semver.inc(base, 'minor')}-0`
-    assert(Array.isArray(verified) && verified.length > 0, 'Missing verified host')
+    assert(ciBaseline === undefined || (typeof ciBaseline === 'string' && semver.valid(ciBaseline) === ciBaseline && satisfies(ciBaseline, window)), 'Expected an in-series exact CI baseline')
+    assert(Array.isArray(verified) && (verified.length > 0 || ciBaseline !== undefined), 'Missing verified host or CI baseline')
     assert(verified.every((v, i) => typeof v === 'string' && semver.valid(v) === v && satisfies(v, window)
       && (i === 0 || semver.gt(v, verified[i - 1]))), 'Expected sorted, unique, in-series host versions')
     // Desktop distributions can pin a core outside the rolling series.
     // Each pin is an exact host, with its own installation and CI boundary.
     assert(Array.isArray(pinned) && pinned.every((v, i) => typeof v === 'string' && semver.valid(v) === v
       && semver.lt(v, minimum) && (i === 0 || semver.gt(v, pinned[i - 1]))), 'Expected sorted, unique, older host pins')
-    return [{ minimum, verified, window }]
+    return [{ minimum, verified, window, ciBaseline }]
   }
   // Historical package manifests used separate RC and alpha windows.
   assert.deepEqual(Object.keys(support).sort(), support.alpha === undefined ? ['minimum', 'verified'] : ['alpha', 'minimum', 'verified'], 'Expected the current series and at most one alpha series')
@@ -58,6 +59,7 @@ assert.equal(manifest.peerDependencies?.['@deepseek-ai/dsh-client-ui-primitives'
 assert(!manifest.peerDependencies?.['dsh-better-sidebar'], 'Native hosts must not require better-sidebar')
 
 const verified = new Set(series.flatMap(entry => entry.verified))
+const ciBaselines = series.flatMap(entry => entry.ciBaseline === undefined ? [] : [entry.ciBaseline])
 const eligible = version => typeof version === 'string' && semver.valid(version) === version && satisfies(version, range)
 const matrix = versions => ({
   include: [...new Set(versions)].sort(semver.compare).flatMap(version => Array.from({ length: shards }, (_, index) => ({
@@ -74,7 +76,7 @@ if (mode === '--candidate') {
   const registry = JSON.parse(readFileSync(args[args.indexOf(mode) + 1], 'utf8'))
   assert(Array.isArray(registry.versions) && registry['dist-tags']?.latest, 'Incomplete npm host inventory')
   const published = registry.versions.filter(eligible).sort(semver.compare)
-  for (const version of [...pinned, ...verified]) assert(published.includes(version), `Required host missing from registry: ${version}`)
+  for (const version of [...pinned, ...ciBaselines, ...verified]) assert(published.includes(version), `Required host missing from registry: ${version}`)
   const latest = series.map(entry => published.findLast(version => satisfies(version, entry.window)))
   const channels = ['latest', 'next', 'alpha'].flatMap(channel => {
     const version = registry['dist-tags'][channel]
@@ -90,6 +92,6 @@ if (mode === '--candidate') {
   console.log(JSON.stringify({ channels, unverified: published.filter(version => !verified.has(version)), matrix: matrix(targets) }))
 } else {
   assert(mode === undefined, `Unknown option: ${mode}`)
-  const hosts = all ? [...verified] : series.flatMap(entry => [entry.verified[0], entry.verified.at(-1)])
-  console.log(JSON.stringify(matrix([...pinned, ...hosts])))
+  const hosts = all ? [...verified] : series.flatMap(entry => [entry.verified[0], entry.verified.at(-1)].filter(Boolean))
+  console.log(JSON.stringify(matrix([...pinned, ...ciBaselines, ...hosts])))
 }

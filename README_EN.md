@@ -37,9 +37,9 @@ dsh plugin --profile web add dsh-sidenote
 
 Open DSH Web and click **Side** in the session header, or select a passage in a reply. You can also open a side chat with `/side` and switch focus between main and side inputs with `Alt+S`.
 
-Install on **DSH 0.3.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Full Web validation targets 0.3.0-rc.1. Version 0.3.0-alpha.1 passed basic checks. Pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](docs/compatibility_EN.md).
+Install on **DSH 0.4.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Controlled-model Web and native Desktop CI target 0.4.0-rc.1; real-model validation is pending. Pin `dsh-sidenote@0.8.13` on 0.3.x, `0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](docs/compatibility_EN.md).
 
-The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-next. The published 0.8.13 package does not include this change.
+Retains the exact `0.2.3-alpha.4` core exception for DSH NEXT 2.0.26-next.
 
 ## One task. Room to explore.
 

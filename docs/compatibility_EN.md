@@ -2,22 +2,16 @@
 
 [中文](compatibility.md) · English
 
-DSH and our discovery checks include prereleases in the installation range `0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0`.
+DSH and discovery checks include prereleases in the installation range `0.2.3-alpha.4 || >=0.4.0-0 <0.5.0-0`.
 
-| Installable | Full Web validation | Basic checks |
+| Installable | Controlled-model Web validation | Native Desktop validation |
 |---|---|---|
-| 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
-| 0.2.3-alpha.4 (NEXT) | — | Controlled-model Web regression and macOS arm64 desktop test |
+| 0.4.x | alpha.1, alpha.2, alpha.3, rc.1 | rc.1: Windows x64 and macOS arm64 |
+| 0.2.3-alpha.4 (NEXT) | Controlled regression | Previous macOS arm64 Desktop validation |
 
-Basic checks cover installation, forking, reflow and recovery in another browser. The official macOS arm64 Desktop checks cover native flows and the dedicated status service on 0.3.0-rc.1.
+Requires Node.js `^24.22.3 || >=26.13.1`. 0.4.0-rc.1 is the fixed CI baseline (`ciBaseline`); real-model validation is pending, so it is not recorded in `verified`. Admission of other 0.4.x releases does not imply full verification. The exact older NEXT core remains an exception.
 
-The source build also targets the exact `0.2.3-alpha.4` core in DSH NEXT 2.0.26-next. The published 0.8.13 package does not include this change.
-
-Use Node.js `^24.22.3 || >=26.13.1`. On macOS arm64 the bundled NEXT CLI installed the source build. The desktop test used a controlled model to check side chats, first-send handoff, message isolation and approvals. Other 0.2.3 builds and the Windows and Linux desktop apps have not been runtime-tested.
-
-### Development checks for 0.4
-
-The public installation range still excludes 0.4. The source build selects the official side chat controller using the host's fork capabilities. Side chats retain their native parent and hidden status. Saving as a regular session creates a separate copy. The host supplies global search results.
+The implementation selects the official side-chat controller based on host fork capabilities, preserving native parent identity and hidden side sessions. Save as session creates a separate copy. Global search is host-provided; full-text index isolation has not been established.
 
 [The default 0.4.0-alpha.1 profile](https://github.com/deepseek-ai/DeepSeek-Harness/blob/dsh-v0.4.0-alpha.1/packages/bundle/base/cordis.patch.yml) disables body indexing. Search covers titles and workspace names by default, so a missing body match alone cannot establish whether a copy is visible. Check the regular list, session IDs returned by native search and body matches separately with the host configuration unchanged.
 
@@ -25,6 +19,7 @@ The public installation range still excludes 0.4. The source build selects the o
 
 | Retired host | Installation to retain |
 |---|---|
+| DSH 0.3.x | Pin dsh-sidenote 0.8.13 |
 | DSH 0.2.2 (from rc.1) | Pin dsh-sidenote 0.8.12 |
 | DSH 0.2.1 (from rc.2) | Pin dsh-sidenote 0.8.2 |
 | DSH 0.2.0-rc.2 | Pin dsh-sidenote 0.7.6 |
@@ -42,8 +37,8 @@ Sidenote keeps its selection, side chat and reflow controls. It loads the offici
 
 ```bash
 pnpm build && pnpm pack
-DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount
-DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount --smoke
+DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount
+DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount --smoke
 ```
 
 Tests install, remove and reinstall via the CLI in an isolated profile. The official side chat installs first by default. Set `last` for the reverse order and `DSH_E2E_BROWSER_CHANNEL=msedge` for Edge.
@@ -54,17 +49,17 @@ The source session indexes new side chats after use. Removing a recovery item hi
 
 ## Keeping an older host compatible
 
-On DSH 0.2.2 from rc.1, pin the last compatible plugin.
+On DSH 0.3.x, pin the last compatible plugin.
 
 ```bash
-dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
+dsh plugin --profile web add --save-exact dsh-sidenote@0.8.13
 ```
 
 Earlier 0.1 hosts pin 0.6.5 as listed above. This writes an exact profile dependency so broad dependency updates cannot cross the compatibility boundary. After upgrading into the window, install a compatible newer plugin.
 
 Three layers enforce this policy:
 
-- **Repository** uses `dshSupport.series` for the rolling installation range, `pinned` for individually checked versions and `verified` for exact versions with full evidence. `node scripts/host-window.mjs` checks both engines and the UI primitives peer and outputs the CI matrix.
+- **Repository** uses `dshSupport.series` for the rolling installation range, `pinned` for individually checked versions, `ciBaseline` for the mandatory controlled CI host, and `verified` for exact versions with full evidence. `node scripts/host-window.mjs` checks both engines and the UI primitives peer and outputs the CI matrix.
 - **npm:** retain historical packages and point `latest` at the current plugin release. Dist-tags are aliases, not host-aware selection; old packages need neither removal nor a new name.
 - **DSH installer/market:** enforce the declared range. The 0.2.1 market can select compatible releases from a complete index. Direct CLI installation rejects incompatible targets or restores the prior installation, without promising to search all historical npm versions. Automatic fallback on earlier installers is unverified.
 
@@ -90,7 +85,7 @@ Reports download only on request and are never uploaded automatically. They cont
 
 ## Validation and rolling admission
 
-Every PR runs `ci` and checks every pinned core and both ends of the verified list. See the [maintenance guide](maintaining_EN.md) for the `host-compatibility` gate.
+Every PR runs `ci` and checks every pinned core and the exact CI baseline and both ends of the verified list. See the [maintenance guide](maintaining_EN.md) for the `host-compatibility` gate.
 
 Daily checks discover new hosts from npm versions and latest, next and alpha tags. Weekly checks cover all published versions in range. Unverified versions are installable. Resolve any incompatibility or narrow the range explicitly by PR.
 
@@ -99,8 +94,8 @@ Each host uses official installation, isolated DSH_HOME, actual component versio
 Use `pnpm test:compat` to check rollback after an incompatible update. Run `pnpm build && pnpm pack` before checking the retired host.
 
 ```bash
-DSH_CMD="npx -y --package @deepseek-ai/dsh@0.2.2-rc.5 dsh" \
-DSH_COMPAT_BASELINE=dsh-sidenote@0.8.12 \
+DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" \
+DSH_COMPAT_BASELINE=dsh-sidenote@0.8.13 \
 DSH_COMPAT_REJECTED="file:$PWD/dsh-sidenote-$(node -p 'require("./package.json").version').tgz" \
 pnpm test:compat
 ```

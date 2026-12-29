@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ROOT="$PWD"
-VERSION="${DSH_DESKTOP_VERSION:-0.3.0-rc.1}"
+VERSION="${DSH_DESKTOP_VERSION:-0.4.0-rc.1}"
 SCENARIO="${DSH_DESKTOP_SCENARIO:-dedicated-status}"
 [[ "$SCENARIO" = native || "$SCENARIO" = dedicated-status ]] || { echo 'Unknown Desktop scenario' >&2; exit 1; }
 TARBALL="${TARBALL:-$ROOT/dsh-sidenote-$(node -p 'require("./package.json").version').tgz}"

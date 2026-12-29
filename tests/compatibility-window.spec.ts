@@ -5,6 +5,12 @@ import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 
 const liveManifest = () => JSON.parse(readFileSync('package.json', 'utf8'))
+function formerRollingManifest() {
+  const value = liveManifest()
+  value.dshSupport = { series: '0.3', pinned: ['0.2.3-alpha.4'], verified: ['0.3.0-rc.1'] }
+  value.engines.dsh = value.dsh.engines.dsh = value.peerDependencies['@deepseek-ai/dsh-client-ui-primitives'] = '0.2.3-alpha.4 || >=0.3.0-0 <0.4.0-0'
+  return value
+}
 /** Previous metadata remains a supported input to the window generator. */
 function manifest() {
   const value = liveManifest()
@@ -34,8 +40,28 @@ const hosts = (result: ReturnType<typeof resolve>) => {
 }
 
 describe('current and alpha native host windows', () => {
-  it('allows the full 0.3 line with the same prerelease boundaries as DSH', () => {
+  it('opens only the rolling 0.4 series and retains the exact NEXT exception', () => {
     const value = liveManifest()
+    expect(hosts(resolve(value))).toEqual(['0.2.3-alpha.4', '0.4.0-rc.1'])
+    for (const version of ['0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0', '0.4.1-beta.2', '0.4.99']) {
+      expect(JSON.parse(resolve(value, ['--candidate', version]).stdout)).toEqual({ version, eligible: true, verified: false })
+    }
+    for (const version of ['0.3.0-rc.1', '0.3.99', '0.2.3-alpha.5', '0.5.0-alpha.1', '0.5.0']) {
+      expect(JSON.parse(resolve(value, ['--candidate', version]).stdout).eligible).toBe(false)
+    }
+    expect(JSON.parse(resolve(value, ['--candidate', '0.2.3-alpha.4']).stdout).eligible).toBe(true)
+    for (const bad of [undefined, '0.3.0-rc.1', '0.5.0', '0.4.x']) {
+      const fault = liveManifest()
+      fault.dshSupport.ciBaseline = bad
+      expect(resolve(fault).status).not.toBe(0)
+    }
+    const registry = { versions: ['0.2.3-alpha.4', '0.4.0-alpha.1', '0.4.0-rc.1'], 'dist-tags': { latest: '0.4.0-rc.1' } }
+    expect(hosts(resolve(value, [], registry))).toEqual(registry.versions)
+    expect(resolve(value, [], { ...registry, versions: registry.versions.slice(0, 2) }).status).not.toBe(0)
+  })
+
+  it('allows the full 0.3 line with the same prerelease boundaries as DSH', () => {
+    const value = formerRollingManifest()
     expect(hosts(resolve(value))).toEqual(['0.2.3-alpha.4', '0.3.0-rc.1'])
     for (const version of ['0.2.2-rc.5', '0.2.3-alpha.3', '0.2.3-alpha.5', '0.2.3-rc.1', '0.2.3', '0.4.0-alpha.1', '0.4.0', 'latest']) {
       expect(JSON.parse(resolve(value, ['--candidate', version]).stdout).eligible).toBe(false)
@@ -46,7 +72,7 @@ describe('current and alpha native host windows', () => {
   })
 
   it('checks the exact NEXT core independently of the rolling 0.3 series', () => {
-    const value = liveManifest()
+    const value = formerRollingManifest()
     const version = '0.2.3-alpha.4'
     expect(JSON.parse(resolve(value, ['--candidate', version]).stdout)).toEqual({ version, eligible: true, verified: false })
     const registry = { versions: [version, '0.3.0-rc.1', '0.3.1'], 'dist-tags': { latest: '0.3.1' } }
@@ -66,19 +92,19 @@ describe('current and alpha native host windows', () => {
       versions: ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.1-rc.1', '0.4.0-alpha.1'],
       'dist-tags': { latest: '0.2.2-rc.5', next: '0.3.0-rc.1', alpha: '0.3.0-alpha.1' },
     }
-    const result = resolve(liveManifest(), [], registry)
+    const result = resolve(formerRollingManifest(), [], registry)
     expect(hosts(result)).toEqual(['0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.1-rc.1'])
     expect(JSON.parse(result.stdout).unverified).toEqual(['0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.1-rc.1'])
     const plan = JSON.parse(result.stdout)
     expect(plan.channels.filter((channel: { eligible: boolean; olderThanMinimum: boolean }) => !channel.eligible && !channel.olderThanMinimum)).toEqual([])
     registry['dist-tags'].alpha = '0.4.0-alpha.1'
-    const advanced = JSON.parse(resolve(liveManifest(), [], registry).stdout)
+    const advanced = JSON.parse(resolve(formerRollingManifest(), [], registry).stdout)
     expect(advanced.channels.filter((channel: { eligible: boolean; olderThanMinimum: boolean }) => !channel.eligible && !channel.olderThanMinimum)).toEqual([
       { channel: 'alpha', version: '0.4.0-alpha.1', eligible: false, verified: false, olderThanMinimum: false },
     ])
   })
   it.each([[], ['0.4.0-alpha.1'], ['0.3.0', '0.3.0'], ['0.3.1', '0.3.0']].map(verified => ({ verified })))('rejects invalid current evidence %#', ({ verified }) => {
-    const value = liveManifest()
+    const value = formerRollingManifest()
     value.dshSupport.verified = verified
     expect(resolve(value).status).not.toBe(0)
   })
@@ -109,7 +135,7 @@ describe('current and alpha native host windows', () => {
 
   it('shards every discovered host after deduplicating channels', () => {
     const registry = { versions: ['0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2'], 'dist-tags': { latest: '0.3.0-rc.2', next: '0.3.0-rc.2' } }
-    const result = resolve(liveManifest(), ['--all', '--shards', '4'], registry)
+    const result = resolve(formerRollingManifest(), ['--all', '--shards', '4'], registry)
     expect(hosts(result)).toEqual([...Array(4).fill('0.2.3-alpha.4'), ...Array(4).fill('0.3.0-rc.1'), ...Array(4).fill('0.3.0-rc.2')])
     const rows = JSON.parse(result.stdout).matrix.include
     expect(new Set(rows.map((row: { 'dsh-version': string; 'shard-index': number }) => `${row['dsh-version']}/${row['shard-index']}`)).size).toBe(12)
