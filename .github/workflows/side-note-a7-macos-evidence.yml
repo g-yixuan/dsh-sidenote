@@ -1,0 +1,58 @@
+name: SideNote A7 macOS evidence (test branch only)
+on:
+  push:
+    branches: [test/macos-sidenote-a7-20261229]
+permissions:
+  contents: read
+jobs:
+  desktop-mount:
+    name: desktop-mount (${{ matrix.version }}, dedicated-status, macOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [0.3.0-rc.1, 0.4.0-rc.1]
+    env:
+      DSH_DESKTOP_VERSION: ${{ matrix.version }}
+      DSH_DESKTOP_SCENARIO: dedicated-status
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare private diagnostic package (only RC1 admission differs)
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const p = JSON.parse(readFileSync('package.json','utf8'))
+          p.private = true
+          if (process.env.DSH_DESKTOP_VERSION === '0.4.0-rc.1') {
+            const range = p.engines.dsh + ' || 0.4.0-rc.1'
+            p.engines.dsh = p.dsh.engines.dsh = p.peerDependencies['@deepseek-ai/dsh-client-ui-primitives'] = range
+          }
+          writeFileSync('package.json', JSON.stringify(p,null,2)+'\n')
+          JS
+          git diff -- package.json
+      - name: Run existing signed Desktop regression
+        run: pnpm test:desktop
+      - name: Upload Desktop renderer evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-evidence-${{ matrix.version }}-dedicated-status
+          path: test-results/desktop/
+          if-no-files-found: ignore
+  macos-evidence:
+    if: always()
+    needs: desktop-mount
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both native Desktop jobs
+        env:
+          RESULT: ${{ needs.desktop-mount.result }}
+        run: test "$RESULT" = success
