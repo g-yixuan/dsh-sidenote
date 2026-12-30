@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { restartHost } from './host'
-import { openGeneralSettings, dragText, loadEarlierUntil, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
+import { splitProtocolPrefix, splitSnapshotPrefix } from '../../src/client/annotations/format'
+import { dragBetween, freshParent, openGeneralSettings, dragText, loadEarlierUntil, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
 
 test.beforeAll(registerSeedWorkspace)
 test.afterEach(async ({ page }, info) => {
@@ -173,6 +174,87 @@ for (const real of [false, true]) test(`${real ? 'account Flash ' : ''}native qu
   await expect(toolbar.getByRole('button', { name: quoteAction })).toBeVisible()
   expect(userMessagesOf(seedId)).toEqual(seedMessages)
   expect(errors).toEqual([])
+})
+
+test('Markdown selection survives native quotes, annotations, reload and side handoff', async ({ page }) => {
+  test.skip(!process.env.DSH_EXPECTED_VERSION?.startsWith('0.4.'), 'Markdown reader requires DSH 0.4')
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  const id = await freshParent(page)
+  const main = page.locator(`[data-conversation-session="${id}"]`).first()
+  await selectModel(page, main, 'Controlled E2E')
+  await submit(main, id, '[e2e:markdown-source]')
+  const reply = main.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'Selection start' }).last()
+  const toolbar = toolbarOf(page)
+  const editor = page.locator('[data-dsh-sidenote] textarea')
+  const selectReply = async () => {
+    await dragBetween(page, reply, 'Selection start', reply, 'Selection end')
+    await expect(toolbar).toHaveCount(1)
+    await expect(page.locator('[data-text-interaction-surface] button')).toHaveCount(0)
+  }
+  const sentQuote = (session: string) => {
+    const wire = userMessagesOf(session).at(-1)!
+    return splitProtocolPrefix(splitSnapshotPrefix(wire)?.rest ?? wire)?.annotations[0]?.quote
+  }
+  await setHidden(page, false)
+  await selectReply()
+  await toolbar.getByRole('button', { name: quoteAction }).click()
+  const quote = main.locator('[data-composer-quote] [data-quote-preview-text]')
+  await expect(quote).toBeVisible()
+  const markdown = (await quote.textContent())!
+  for (const part of ['## Selection start', '**Bold excerpt**', '[guide](https://example.org/docs)', '$x^2$',
+    '- First item', '```js\nif (x < y && ready) go();\n```', '| Key', 'Selection end']) expect(markdown).toContain(part)
+  await submit(main, id, '[e2e:markdown-native]', true)
+  await expect(main.getByText('Native Markdown received.', { exact: true })).toBeVisible()
+  await setHidden(page, true)
+  await selectReply()
+  await expect(toolbar.getByRole('button', { name: quoteAction })).toHaveCount(0)
+  await toolbar.getByRole('button', { name: addAction }).click()
+  await editor.fill('Review Markdown')
+  await editor.press('Enter')
+  await main.locator('[data-context-kind="annotations"]').click()
+  const preview = page.locator('[data-sidenote-context-preview]')
+  await expect(preview).toContainText(markdown)
+  await expect(preview.locator('a, img, pre')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await submit(main, id, '[e2e:markdown-note]')
+  expect(sentQuote(id)).toBe(markdown)
+  await expect(main.getByText('Annotation received', { exact: true })).toBeVisible()
+  await main.locator('[data-dsh-sidenote-bubble] button').last().click()
+  await expect(page.locator('[data-sidenote-sent-preview]')).toContainText(markdown)
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await reply.scrollIntoViewIfNeeded()
+  const badge = page.locator('[data-dsh-sidenote]').getByTitle(/^(Sent annotation 1 |已发送的注释 1)/)
+  await badge.click()
+  const card = page.locator('[data-dsh-sidenote]').getByText('if (x < y && ready) go();', { exact: false })
+  await expect(card).toHaveCSS('white-space', 'pre-wrap')
+  expect(await card.textContent()).toBe(markdown)
+  await page.screenshot({ path: 'test-results/markdown-annotation.png' })
+  await page.keyboard.press('Escape')
+
+  const child = await openSideChat(page)
+  const side = sideChatOf(page)
+  await selectModel(page, side, 'Controlled E2E')
+  const inherited = side.locator('[data-sidenote-context-history] [data-sidenote-quote-body]').filter({ hasText: 'Selection start' }).last()
+  await dragText(page, inherited, 'Bold excerpt')
+  await toolbar.getByRole('button', { name: addAction }).click()
+  await editor.press('Enter')
+  await selectReply()
+  await toolbar.getByRole('button', { name: /^(Ask in side chat|在侧边聊天中提问)$/ }).click()
+  await editor.fill('Across views')
+  await editor.press('Enter')
+  await expect(side.getByRole('button', { name: /2 annotations|2 条注释/ })).toBeVisible()
+  await submit(side, child, '[e2e:markdown-note]')
+  const wire = userMessagesOf(child).at(-1)!
+  const quotes = splitProtocolPrefix(splitSnapshotPrefix(wire)?.rest ?? wire)?.annotations
+  expect(quotes?.map(item => item.quote)).toEqual(['**Bold excerpt**', markdown])
+  const answer = side.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'Annotation received' }).last()
+  await dragText(page, answer, 'Annotation received')
+  await toolbar.getByRole('button', { name: addAction }).click()
+  await editor.press('Enter')
+  await submit(side, child, 'Verify side selection')
+  expect(sentQuote(child)).toBe('**Annotation received**')
+  expect(userMessagesOf(id).some(text => text.includes('Across views'))).toBe(false)
 })
 
 test('native quotation layout stays within main and side at narrow widths', async ({ page }) => {

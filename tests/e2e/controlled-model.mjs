@@ -80,7 +80,16 @@ export function apply(ctx) {
         yield { type: 'block-end', index: 0, block: { type: 'reasoning', text: thinking } }
       }
       let reply = 'Controlled E2E reply. This complete assistant response supports quote selection.\n\nSecond paragraph preserves the full selected text.'
-      if (text.includes('[e2e:body-selection]')) {
+      if (text === '[e2e:markdown-source]') {
+        reply = '## Selection start\n\n**Bold excerpt** and [guide](https://example.org/docs) with $x^2$.\n\n- First item\n- Second item\n\n```js\nif (x < y && ready) go();\n```\n\n| Key | Value |\n| --- | --- |\n| count | 42 |\n\nSelection end'
+      } else if (text.endsWith('[e2e:markdown-native]')) {
+        reply = text.includes('> ## Selection start') && text.includes('> ```js\n> if (x < y && ready) go();')
+          ? 'Native Markdown received.' : 'Missing native Markdown.'
+      } else if (text.endsWith('[e2e:markdown-note]')) {
+        reply = text.includes('<quote>## Selection start') && text.includes('```js\nif (x &lt; y &amp;&amp; ready) go();')
+          && text.includes('[guide](https://example.org/docs)') && text.includes('Selection end</quote>')
+          ? '**Annotation received**' : 'Missing annotation Markdown.'
+      } else if (text.includes('[e2e:body-selection]')) {
         reply = 'POST-CONTROLLED'
       } else if (text.endsWith('[e2e:side-session-reference]')) {
         const reference = options.messages.findLast(message => message.source?.kind === 'session-reference')

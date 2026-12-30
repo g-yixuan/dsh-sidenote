@@ -23,10 +23,16 @@ const TOPIC_MAX = 20
  * 引用行剥除（用户自己的话才是主题），机械占位行（noNote）丢弃；
  * 剥完为空（未补充直接发送）时退回引用内容——引用即主题。
  */
-export function topicOf(text: string): string | undefined {
+export function topicOf(text: string, plainText?: (markdown: string) => string): string | undefined {
   text = splitSnapshotPrefix(text)?.rest ?? text
   const protocol = splitProtocolPrefix(text)
-  if (protocol) text = text.slice(protocol.length).trim() || protocol.annotations.map(item => item.note || item.quote).join(' ') || protocol.documents?.map(item => item.quote).join(' ') || protocol.reflows.map(item => item.source).join(' ')
+  if (protocol) {
+    text = text.slice(protocol.length).trim() || protocol.annotations.map(item => {
+      if (item.note || !plainText) return item.note || item.quote
+      try { return plainText(item.quote).trim() || item.quote }
+      catch { return item.quote }
+    }).join(' ') || protocol.documents?.map(item => item.quote).join(' ') || protocol.reflows.map(item => item.source).join(' ')
+  }
   const lines = text.split('\n')
   const own = lines
     .filter(l => !l.startsWith('>'))
