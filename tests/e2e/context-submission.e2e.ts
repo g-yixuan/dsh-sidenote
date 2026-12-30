@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { dragText, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
+import { dragText, openSideChat, prepareSeedPage, registerSeedWorkspace, selectModel, sessionEventsOf, sideChatOf, userMessagesOf, watchComposerFrames } from './journey'
 
 test.beforeAll(registerSeedWorkspace)
 const stopOf = (view: Locator) => view.getByRole('button', { name: /^(Stop generating|停止生成)$/ })
@@ -71,10 +71,12 @@ for (const mode of ['queue', 'steer'] as const) test(`busy context uses one nati
     await input.fill('Queued body and image with context')
     await expect(main.getByRole('button', { name: /^(Queue message|加入队列|排队发送)$/ })).toBeEnabled()
   }
+  const checkFrames = await watchComposerFrames(input)
   await input.press(mode === 'queue' ? 'Enter' : 'ControlOrMeta+Enter')
   const row = mode === 'queue' ? main.locator('[data-queue-dock]') : main.locator('[data-pending-steering]')
   await preview(page, row, contextLabel, question)
   await preview(page, row, noteLabel, 'NOTE-' + mode)
+  await checkFrames()
   expect(userMessagesOf(id).some(text => text.includes('<note>NOTE-' + mode + '</note>'))).toBe(false)
   expect(injected).toEqual([])
   if (mode === 'steer') await expect(main.locator('[data-queue-dock]')).toContainText('Unrelated queued item')
@@ -82,6 +84,7 @@ for (const mode of ['queue', 'steer'] as const) test(`busy context uses one nati
   if (mode === 'queue') {
     await stopOf(main).click(); await expect(stopOf(main)).toHaveCount(0)
     await page.reload()
+    await expect(main).toBeVisible({ timeout: 30_000 })
     await preview(page, row, contextLabel, question)
     expect(userMessagesOf(id).some(text => text.includes('<note>NOTE-queue</note>'))).toBe(false)
     await input.fill('Resume the preserved queue'); await input.press('Enter')
@@ -97,6 +100,7 @@ for (const mode of ['queue', 'steer'] as const) test(`busy context uses one nati
   const bubble = main.locator('[data-chat-flow-kind="user"], [data-chat-flow-kind="steering"]').filter({ has: page.getByRole('button', { name: noteLabel }) }).last()
   await preview(page, bubble, contextLabel, question)
   await page.reload()
+  await expect(main).toBeVisible({ timeout: 30_000 })
   await preview(page, bubble, contextLabel, question)
 })
 

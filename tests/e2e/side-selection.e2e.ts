@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
-import { openSideChat, prepareSeedPage, registerSeedWorkspace, sideChatOf, userMessagesOf, selectModel, dragText, loadEarlierUntil, revealForReading } from './journey'
+import { openSideChat, prepareSeedPage, registerSeedWorkspace, sideChatOf, userMessagesOf, selectModel, dragText, loadEarlierUntil, revealForReading, watchComposerFrames } from './journey'
 
 test.beforeAll(registerSeedWorkspace)
 test.afterEach(async ({ page }, info) => {
@@ -205,8 +205,10 @@ test('whole side assistant selection keeps paragraphs, lists and code, excluding
   expect(record.text).toContain('const childId = await ctx.sessions.fork({ sessionId: parent.id })')
   expect(record.text).toContain('Overall: solid approach, ship it.')
   expect(record.text).not.toMatch(/Copy|Wrap lines/)
+  const checkFrames = await watchComposerFrames(side.locator('[data-composer-input]'))
   await side.getByRole('button', { name: /^(Send|Send message|发送|发送消息|Queue message|加入队列|排队发送)$/ }).click()
   await expect.poll(() => userMessagesOf(child).slice(childBefore.length).filter(text => text.includes(record.text))).toHaveLength(1)
+  await checkFrames()
   expect(userMessagesOf(child).slice(0, childBefore.length)).toEqual(childBefore)
   expect(userMessagesOf(process.env.DSH_E2E_SEED_SESSION!)).toEqual(parentBefore)
 })

@@ -135,6 +135,34 @@ export async function revealForReading(page: Page, target: Locator): Promise<voi
   }).toPass({ timeout: 8_000 })
 }
 
+/** A final screenshot misses a one-frame flash of the serialized context. */
+export async function watchComposerFrames(input: Locator) {
+  const monitor = await input.evaluateHandle(editor => {
+    if (!(editor instanceof HTMLElement)) throw new Error('Expected the native composer input')
+    const initial = editor.getBoundingClientRect().height
+    let peak = initial, frames = 0, exposed = false, frame: number
+    const sample = () => {
+      if (!editor.isConnected) return
+      frames++
+      peak = Math.max(peak, editor.getBoundingClientRect().height)
+      if (/<(?:sidenote-context|mainline-progress-snapshot)\b/.test(editor.innerText)) exposed = true
+      frame = requestAnimationFrame(sample)
+    }
+    frame = requestAnimationFrame(sample)
+    return () => {
+      cancelAnimationFrame(frame)
+      return { initial, peak, frames, exposed }
+    }
+  })
+  return async () => {
+    const result = await monitor.evaluate(stop => stop())
+    await monitor.dispose()
+    expect(result.frames).toBeGreaterThan(0)
+    expect(result.exposed).toBe(false)
+    expect(result.peak).toBeLessThanOrEqual(result.initial + 1)
+  }
+}
+
 /** Exercise selection with real pointer events, including the host's scrolling. */
 export async function dragText(page: Page, body: Locator, text: string): Promise<void> {
   await revealForReading(page, body.getByText(text, { exact: false }).first())

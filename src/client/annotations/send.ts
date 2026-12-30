@@ -20,7 +20,7 @@ export async function submitAnnotations(options: {
   leadingBlocks?: readonly string[]
   contextImages?: ContextImages
   mode?: 'queue' | 'steer'
-  beforeSubmit?: () => void
+  beforeSubmit?: (stagedPrefix: string) => void
   signal?: AbortSignal
 }): Promise<boolean> {
   const { ctx, store, sessionId, input, annotations } = options
@@ -51,7 +51,7 @@ export async function submitAnnotations(options: {
       if (!addInputAttachments(input, images.ids)) throw new Error('无法加入主线上下文图片，内容已保留')
       staged = true
     }
-    options.beforeSubmit?.()
+    options.beforeSubmit?.(prefix)
     receipt.submit(options.mode)
     await receipt.outcome
     // Edits/new quotes made while admission was in flight remain active. A
@@ -112,7 +112,8 @@ export async function submitControlledInput(ctx: Context, store: AnnotationStore
     // Context and body must share one host admission and delivery window.
     // An independent inject can run before a queued message or be repeated
     // when its acknowledgement arrives after the client timeout.
-    const accepted = await submitAnnotations({ ctx, store, sessionId, input, annotations: active, reflows, leadingBlocks: prefix ? [prefix.text] : [], contextImages: prefix?.images, mode, signal: prefix?.signal, beforeSubmit: () => {
+    const accepted = await submitAnnotations({ ctx, store, sessionId, input, annotations: active, reflows, leadingBlocks: prefix ? [prefix.text] : [], contextImages: prefix?.images, mode, signal: prefix?.signal, beforeSubmit: stagedPrefix => {
+      store.setSubmission(sessionId, { pending: true, stagedPrefix })
       if (prefix?.signal?.aborted) throw new Error('侧聊已关闭，正文已保留')
       if (!prefix?.target) return
       const current = originalInput.state.getSnapshot()
@@ -141,8 +142,8 @@ export async function submitControlledInput(ctx: Context, store: AnnotationStore
     store.setSubmission(handedOff ? sessionId : originalId, { pending: false, error: error instanceof Error ? error.message : String(error) })
     return false
   } finally {
-    if (originalId !== sessionId) store.setSubmission(originalId, { ...store.getSubmission(originalId), pending: false })
-    store.setSubmission(sessionId, { ...store.getSubmission(sessionId), pending: false })
+    if (originalId !== sessionId) store.setSubmission(originalId, { pending: false, error: store.getSubmission(originalId).error })
+    store.setSubmission(sessionId, { pending: false, error: store.getSubmission(sessionId).error })
     // Candidate cleanup may outlive a retry; it must not overwrite that retry's state.
     await prefix?.target?.dispose()
   }

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { prepareSeedPage, registerSeedWorkspace, sideChatOf, userMessagesOf, userMessageContentsOf, sessionEventsOf, openGeneralSettings, openSideChat, selectModel, USER_BUBBLE } from './journey'
+import { prepareSeedPage, registerSeedWorkspace, sideChatOf, userMessagesOf, userMessageContentsOf, sessionEventsOf, openGeneralSettings, openSideChat, selectModel, USER_BUBBLE, watchComposerFrames } from './journey'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitSnapshotPrefix } from '../../src/client/annotations/format'
@@ -299,12 +299,14 @@ test.describe('annotation editor lifecycle', () => {
     await page.locator(`${OVERLAY} textarea`).press('Enter')
     await expect(page.locator(`${OVERLAY} textarea`)).toHaveCount(0)
     await expect(input).toHaveText('attachment quote admission')
+    const checkFrames = await watchComposerFrames(input)
     // Browser File intake → native draft registry → native serializer → host log.
     await side.locator('input[type=file]').setInputFiles('tests/fixtures/quote-test.png')
     await expect(side.locator('[data-composer-seat] img[src^="blob:"]')).toHaveCount(1)
     const parentBefore = userMessagesOf(process.env.DSH_E2E_SEED_SESSION!)
     await side.getByRole('button', { name: /^(Send|Send message|发送|发送消息|Queue message|加入队列|排队发送)$/ }).click()
     await expect.poll(() => userMessagesOf(child).filter(text => text.includes('attachment quote admission'))).toHaveLength(1)
+    await checkFrames()
     const content = userMessageContentsOf(child).find(blocks => blocks.some(block => block.text?.includes('attachment quote admission')))!
     expect(content.some(block => block.type === 'image')).toBe(true)
     expect(content.filter(block => block.type === 'text').map(block => block.text).join('\n')).toContain('<note>图片与引用一起发送</note>')
