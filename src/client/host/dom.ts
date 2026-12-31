@@ -15,6 +15,13 @@ export function quoteNodeVisible(node: Node): boolean {
   return true
 }
 
+/** Only a complete set of top-level Markdown sources can replace the plain selection. */
+export function markdownSourceOf(element: Element, body: HTMLElement): HTMLElement | null {
+  const source = element.closest<HTMLElement>('[data-text-interaction-source]')
+  if (!source || !body.contains(source) || source.parentElement?.closest('[data-text-interaction-source]')) return null
+  return source
+}
+
 export function nativeAssistantBodies(root: ParentNode = document): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(MAIN_ASSISTANT)]
 }

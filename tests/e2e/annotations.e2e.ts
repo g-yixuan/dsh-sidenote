@@ -11,6 +11,14 @@ const STORAGE_KEY = `dsh-sidenote:annotations:v1:${process.env.DSH_E2E_SEED_SESS
 const composerOf = (page: Page) => page.locator('[data-composer-seat] [data-composer-input], [data-composer-seat] textarea').first()
 const chipOf = (page: Page) => page.getByText(/^(\d+ annotations?|\d+ 条注释)$/).first()
 
+/** A reload can paint the empty workspace before the host restores the conversation. */
+async function reloadSeed(page: Page) {
+  await page.reload()
+  await expect(page.locator('[data-conversation-session]').first()).toHaveAttribute(
+    'data-conversation-session', process.env.DSH_E2E_SEED_SESSION!, { timeout: 30_000 },
+  )
+}
+
 async function selectControlledModel(page: Page): Promise<void> {
   const side = sideChatOf(page)
   await selectModel(page, side, 'Controlled E2E')
@@ -180,7 +188,7 @@ test.describe('annotation editor lifecycle', () => {
     await expect(page.locator(`${OVERLAY} textarea`)).toHaveCount(0)
     await expect(chipOf(page)).toBeVisible()
     expect(await items(page)).toMatchObject([{ note: '', state: 'active' }])
-    await page.reload()
+    await reloadSeed(page)
     await expect(chipOf(page)).toBeVisible()
     expect(await items(page)).toMatchObject([{ note: '', state: 'active' }])
     await page.screenshot({ path: 'test-results/annotation-empty-saved.png' })
@@ -195,7 +203,7 @@ test.describe('annotation editor lifecycle', () => {
     expect(await items(page)).toMatchObject([{ note: '刚输入的中文注解', state: 'active' }])
     await expect(chipOf(page)).toBeVisible()
     await expect(composer).not.toContainText('刚输入的中文注解')
-    await page.reload()
+    await reloadSeed(page)
     await expect(chipOf(page)).toBeVisible()
     expect(await items(page)).toMatchObject([{ note: '刚输入的中文注解' }])
     await composer.click()
@@ -208,7 +216,7 @@ test.describe('annotation editor lifecycle', () => {
     await expect.poll(() => items(page)).toMatchObject([{ note: '刚输入的中文注解', state: 'sent' }])
     await expect(chipOf(page)).toHaveCount(0)
     for (const reload of [false, true]) {
-      if (reload) await page.reload()
+      if (reload) await reloadSeed(page)
       await page.locator('[data-chat-flow-kind="assistant-step"]').filter({ hasText: 'full history snapshot' }).first().scrollIntoViewIfNeeded()
       const badge = page.locator(OVERLAY).getByTitle(/^(Sent annotation 1 \(view only\)|已发送的注释 1（只读回看）)$/)
       await expect(badge).toBeVisible()

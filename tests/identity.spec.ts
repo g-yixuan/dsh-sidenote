@@ -11,6 +11,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatClosedAt, sideChatTitleOf, topicOf } from '../src/client/sidechat/identity.ts'
 import { dropClosedSideChat, listClosedSideChats, recordClosedSideChat } from '../src/client/sidechat/recentClosed.ts'
 import { dedupeName } from '../src/client/sidechat/referenceSource.ts'
+import { extractMarkdownPlainText } from '@deepseek-ai/dsh-client-ui-primitives'
+import { buildProtocolBlock } from '../src/client/annotations/format.ts'
 import { xmlAttr } from '../src/client/protocol.ts'
 
 it('derives a context-only topic from the note instead of protocol markup', () => {
@@ -18,6 +20,27 @@ it('derives a context-only topic from the note instead of protocol markup', () =
   const annotation = '我批注了以下 1 处内容：\n<annotation id="1"><quote>引用</quote><note>检查归档</note></annotation>'
   expect(topicOf(prefix + annotation)).toBe('检查归档')
   expect(topicOf(prefix + annotation + '\n\n实际问题')).toBe('实际问题')
+})
+
+it('uses a readable Markdown excerpt only for a quote-derived topic', () => {
+  const quote = { text: '## **TypeScript** 的[使用建议](https://example.org)', note: '' }
+  const prefix = buildProtocolBlock([quote])
+  expect(topicOf(prefix, extractMarkdownPlainText)).toBe('TypeScript 的使用建议')
+  expect(topicOf(prefix, () => { throw new Error('unavailable') })).toBe(topicOf(prefix))
+  const format = vi.fn(() => '')
+  expect(topicOf(prefix + '\n\n**正文**', format)).toBe('**正文**')
+  expect(topicOf(buildProtocolBlock([{ ...quote, note: '**注解**' }]), format)).toBe('**注解**')
+  expect(format).not.toHaveBeenCalled()
+})
+
+it('reads Markdown from a native quote only when it supplies the title', () => {
+  const quote = '> ## **Build**\n> [docs](https://example.org)'
+  expect(topicOf(quote, extractMarkdownPlainText)).toBe('Build docs')
+  expect(topicOf(quote, () => '')).toBe(topicOf(quote))
+  expect(topicOf(quote, () => { throw new Error('unavailable') })).toBe(topicOf(quote))
+  const format = vi.fn(() => 'ignored')
+  expect(topicOf(quote + '\n**My question**', format)).toBe('**My question**')
+  expect(format).not.toHaveBeenCalled()
 })
 
 describe('topicOf（首条消息 → 内容身份）', () => {
