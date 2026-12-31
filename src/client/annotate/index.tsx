@@ -12,6 +12,7 @@
  * 否则重挂后双重挂载（两层工具条、双份监听、新旧 store 分裂）。slot 注册
  * 的 disposer 由 cordis 服务代理路由进调用方 fiber，无需手动回收。
  */
+import { createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Context } from '../host/contracts.ts'
 import type { AnnotationStore } from '../annotations/model.ts'
@@ -20,7 +21,7 @@ import { AnnotateOverlay } from './overlay.tsx'
 import { createContextChips } from '../annotations/chip.tsx'
 import { registerNativeComposer } from '../annotations/NativeComposer.tsx'
 import { registerUserContext } from '../annotations/NativeUserContext.tsx'
-import { registerNativeQuoteVisibility } from '../host/selection.tsx'
+import { MarkdownProvider, registerNativeQuoteVisibility, type MarkdownReader } from '../host/selection.tsx'
 import type { SidenotePreferences } from '../preferences.ts'
 import type { ReflowStore } from '../reflow.ts'
 
@@ -33,14 +34,18 @@ export { currentSessionIdOf }
 export function registerAnnotations(ctx: Context, reflow: ReflowStore, store: AnnotationStore, preferences: SidenotePreferences): void {
   ctx.effect(() => {
     try {
-      const controller = createSelectionController(() => currentSessionIdOf(ctx))
+      const reader = createRef<MarkdownReader>()
+      const controller = createSelectionController(() => currentSessionIdOf(ctx), reader)
 
       // The overlay root: toolbar + badges + highlight + editor + sent viewer.
       const host = document.createElement('div')
       host.dataset.dshSidenote = ''
       document.body.appendChild(host)
       const root = createRoot(host)
-      root.render(<AnnotateOverlay ctx={ctx} store={store} controller={controller} preferences={preferences} />)
+      root.render(<>
+        {MarkdownProvider && <MarkdownProvider selectionRef={reader}>{null}</MarkdownProvider>}
+        <AnnotateOverlay ctx={ctx} store={store} controller={controller} preferences={preferences} />
+      </>)
       registerNativeQuoteVisibility(ctx, preferences, sessionId => captureSelection(currentSessionIdOf(ctx))?.sessionId === sessionId)
 
       // 发送携带：原生提交入口在提交瞬间把协议块（注释 + 回流）拼入正文（草稿零污染）。

@@ -1,6 +1,6 @@
 /** Side-chat lifecycle and product extensions around the shared Conversation. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Tooltip, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
+import { extractMarkdownPlainText, Tooltip, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context, SessionBinding, SessionReference, TabComponentProps } from '../host/contracts.ts'
 import { focusMainComposer, focusSideComposer } from '../host/dom.ts'
 import { activeNativeTabOf } from '../host/tabs.ts'
@@ -103,7 +103,7 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
     },
     onSubmitText: (text: string): void => {
       if (props.signal?.aborted) return
-      const topic = topicOf(text)
+      const topic = topicOf(text, extractMarkdownPlainText)
       if (topic && metaRef.current.topic === undefined) setSideChatTopic(ctx, scope.sessionId, tab.id, topic)
     },
   }), [ctx, scope.sessionId, tab.id, props.annotations, props.reflow, props.signal])

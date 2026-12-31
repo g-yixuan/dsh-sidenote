@@ -16,6 +16,7 @@
  */
 
 import { quoteSourcesOfRange, quoteRangeOf, projectedRangeText, selectedQuoteText, sourceKey, type QuoteSource } from '../annotations/source.ts'
+import { readMarkdown, type MarkdownReader } from '../host/selection.tsx'
 import type { AnnotationAnchor } from '../annotations/model.ts'
 
 /** One validated selection, ready for the toolbar. */
@@ -65,11 +66,12 @@ export function occurrenceOf(anchor: HTMLElement, range: Range, text: string): n
 }
 
 /** Capture and validate the current window selection, or null when invalid. */
-export function captureSelection(currentSessionId: string): SelectionSnapshot | null {
+export function captureSelection(currentSessionId: string, reader?: MarkdownReader | null): SelectionSnapshot | null {
   const sel = window.getSelection()
   if (sel === null || sel.isCollapsed || sel.rangeCount === 0) return null
   const range = sel.getRangeAt(0)
-  const sources = quoteSourcesOfRange(range, currentSessionId)
+  const roots = reader ? new Set<HTMLElement | null>() : undefined
+  const sources = quoteSourcesOfRange(range, currentSessionId, roots)
   if (!sources) return null
   const ranges = sources.map(source => quoteRangeOf(source.body, range))
   if (ranges.some(fragment => fragment === null)) return null
@@ -81,9 +83,12 @@ export function captureSelection(currentSessionId: string): SelectionSnapshot | 
   const source = sources[0]!
   const anchorText = anchors.map(anchor => anchor.anchorText).join('')
   if (anchorText.trim() === '') return null
-  const browserText = sel.toString()
-  const text = browserText.replace(/\s/g, '') === anchorText.replace(/\s/g, '') ? browserText
-    : fragments.map((fragment, index) => selectedQuoteText(fragment, fragment.toString(), anchors[index]!.anchorText)).join('\n\n')
+  let text = reader && roots ? readMarkdown(reader, roots, range) : null
+  if (text === null) {
+    const browserText = sel.toString()
+    text = browserText.replace(/\s/g, '') === anchorText.replace(/\s/g, '') ? browserText
+      : fragments.map((fragment, index) => selectedQuoteText(fragment, fragment.toString(), anchors[index]!.anchorText)).join('\n\n')
+  }
   const rect = range.getBoundingClientRect()
   return {
     text,
@@ -110,7 +115,7 @@ export interface SelectionController {
 const DEBOUNCE_MS = 200
 
 /** Create one selection controller (call once per plugin activation). */
-export function createSelectionController(getSessionId: () => string): SelectionController {
+export function createSelectionController(getSessionId: () => string, reader: { readonly current: MarkdownReader | null }): SelectionController {
   let selection: SelectionSnapshot | null = null
   const listeners = new Set<() => void>()
   let debounceTimer: number | undefined
@@ -125,15 +130,19 @@ export function createSelectionController(getSessionId: () => string): Selection
   }
 
   const recompute = (): void => {
+    // Mouseup also settles a pending selectionchange for the same gesture.
+    if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
+    debounceTimer = undefined
     let next: SelectionSnapshot | null = null
     try {
-      next = captureSelection(getSessionId())
+      next = captureSelection(getSessionId(), reader.current)
     } catch {
       next = null
     }
     const changed = (selection === null) !== (next === null)
       || (selection !== null && next !== null && (
-        selection.anchorText !== next.anchorText
+        selection.text !== next.text
+        || selection.anchorText !== next.anchorText
         || selection.anchorKey !== next.anchorKey
         || selection.occurrence !== next.occurrence
         || JSON.stringify(selection.anchors) !== JSON.stringify(next.anchors)

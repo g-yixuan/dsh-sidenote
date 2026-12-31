@@ -239,6 +239,7 @@
 }
 
 .sentCardQuote {
+  white-space: pre-wrap;
   font-size: 13px;
   line-height: 20px;
   color: var(--dsw-alias-label-secondary, #3f454d);

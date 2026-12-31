@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from 'vitest'
-import { captureSelection } from '../src/client/annotate/selection.ts'
+import { captureSelection, createSelectionController } from '../src/client/annotate/selection.ts'
 import { resolveRanges, type CachedRange } from '../src/client/annotate/anchor.ts'
 import { sourceClip } from '../src/client/annotations/source.ts'
 import { createAnnotationStore } from '../src/client/annotations/model.ts'
@@ -27,6 +27,76 @@ function select(start: Node, startOffset = 0, end = start, endOffset = end.textC
   window.getSelection()?.removeAllRanges(); window.getSelection()?.addRange(range)
   return range
 }
+
+describe('Markdown selected text and visible anchors', () => {
+  it('reads original endpoints, preserves a file link and separates multiple roots from one badge', () => {
+    const { body } = side('child')
+    body.innerHTML = '<div data-text-interaction-source><button>link</button> and <b>bold</b></div><div data-text-interaction-source>next part</div>'
+    const first = body.firstElementChild!, last = body.lastElementChild!
+    select(first.firstChild!.firstChild!, 0, last.firstChild!, 4)
+    const slices: string[] = []
+    const captured = captureSelection('parent', { readText(root, range) {
+      slices.push(range.toString())
+      return root === first ? '[link](./file) and **bold**' : 'next'
+    } })!
+    expect(slices).toEqual(['link and bold', 'next'])
+    expect(captured.text).toBe('[link](./file) and **bold**\n\nnext')
+    expect(captured.anchorText).toBe(' and boldnext')
+    expect(captured.ranges).toHaveLength(1)
+    expect(window.getSelection()?.toString()).toBe('link and boldnext')
+  })
+
+  it('keeps the entire plain selection on missing, empty or failed reads', () => {
+    const { body } = side('child')
+    body.innerHTML = '<span data-text-interaction-source>first</span> <span data-text-interaction-source>last</span>'
+    select(body, 0, body, body.childNodes.length)
+    for (const fail of [() => null, () => ' ', () => { throw new Error('unmounted') }]) {
+      expect(captureSelection('parent', { readText: root => root === body.firstChild ? '**first**' : fail() })?.text).toBe('first last')
+    }
+    body.lastElementChild!.removeAttribute('data-text-interaction-source')
+    expect(captureSelection('parent', { readText: () => '**first**' })?.text).toBe('first last')
+    expect(captureSelection('parent', null)?.text).toBe('first last')
+  })
+
+  it('keeps Markdown per reply and rejects mixed selections before reading any source', () => {
+    const { view, body } = side('child')
+    body.dataset.sidenoteTurn = '3'
+    body.innerHTML = '<div data-text-interaction-source>first</div>'
+    view.insertAdjacentHTML('beforeend', '<div data-context-kind="tool" hidden>private</div><div data-sidenote-quote-body data-sidenote-message-role="assistant" data-sidenote-message-key="a:2" data-sidenote-turn="3"><div data-text-interaction-source>last</div></div>')
+    select(body.firstChild!.firstChild!, 0, view.lastChild!.firstChild!.firstChild!)
+    const reads: string[] = []
+    const reader = { readText(_root: HTMLElement, range: Range) {
+      reads.push(range.toString())
+      return '**' + range.toString() + '**'
+    } }
+    const captured = captureSelection('parent', reader)!
+    expect(captured.text).toBe('**first**\n\n**last**')
+    expect(captured.anchors?.map(item => item.anchorText)).toEqual(['first', 'last'])
+    view.querySelector<HTMLElement>('[data-context-kind]')!.hidden = false
+    expect(captureSelection('parent', reader)).toBeNull()
+    expect(reads).toEqual(['first', 'last'])
+  })
+
+  it('refreshes equal-looking selections when the URL changes and falls back after unmount', () => {
+    const { body } = side('child')
+    body.innerHTML = '<span data-text-interaction-source>same</span>'
+    let url = 'one'
+    const ref: { current: { readText(): string } | null } = { current: { readText: () => '[same](' + url + ')' } }
+    const controller = createSelectionController(() => 'parent', ref)
+    const capture = () => {
+      select(body.firstChild!.firstChild!)
+      document.dispatchEvent(new MouseEvent('mouseup'))
+      return controller.getSnapshot().selection?.text
+    }
+    try {
+      expect(capture()).toBe('[same](one)')
+      url = 'two'
+      expect(capture()).toBe('[same](two)')
+      ref.current = null
+      expect(capture()).toBe('same')
+    } finally { controller.dispose() }
+  })
+})
 
 describe('scoped assistant selection', () => {
   it('a side reply uses its real child and only explicit bodies bypass the legacy viewer exclusion', () => {

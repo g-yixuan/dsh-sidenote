@@ -1,4 +1,4 @@
-import { elementOf, mainMessageOf, mainAnchorBodies, nativeAssistantBodies, MAIN_ASSISTANT, NON_QUOTE, PROCESS_UI, quoteNodeVisible, quoteClipOf, focusMainComposer, focusSideComposer } from '../host/dom.ts'
+import { elementOf, markdownSourceOf, mainMessageOf, mainAnchorBodies, nativeAssistantBodies, MAIN_ASSISTANT, NON_QUOTE, PROCESS_UI, quoteNodeVisible, quoteClipOf, focusMainComposer, focusSideComposer } from '../host/dom.ts'
 
 export interface QuoteSource {
   body: HTMLElement
@@ -46,7 +46,7 @@ export function sourceBodies(sessionId: string, surface: 'main' | 'side', anchor
 }
 
 /** Admit the complete visible selection, never silently drop process content. */
-export function quoteSourcesOfRange(range: Range, currentSessionId: string): QuoteSource[] | null {
+export function quoteSourcesOfRange(range: Range, currentSessionId: string, markdownRoots?: Set<HTMLElement | null>): QuoteSource[] | null {
   const root = range.commonAncestorContainer
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const sources: QuoteSource[] = []
@@ -68,6 +68,9 @@ export function quoteSourcesOfRange(range: Range, currentSessionId: string): Quo
     if (!source || source.streaming) return null
     const first = sources[0]
     if (first && (source.view !== first.view || source.sessionId !== first.sessionId || source.surface !== first.surface)) return null
+    // One reply can contain several Markdown roots. A missing root invalidates the
+    // entire Markdown projection so no selected fragment disappears.
+    markdownRoots?.add(markdownSourceOf(element, source.body))
     if (seen.has(source.body)) continue
     if (first && (!first.turn || source.turn !== first.turn || !first.key || !source.key)) return null
     sources.push(source)
