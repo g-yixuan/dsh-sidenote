@@ -33,6 +33,16 @@ it('uses a readable Markdown excerpt only for a quote-derived topic', () => {
   expect(format).not.toHaveBeenCalled()
 })
 
+it('reads Markdown from a native quote only when it supplies the title', () => {
+  const quote = '> ## **Build**\n> [docs](https://example.org)'
+  expect(topicOf(quote, extractMarkdownPlainText)).toBe('Build docs')
+  expect(topicOf(quote, () => '')).toBe(topicOf(quote))
+  expect(topicOf(quote, () => { throw new Error('unavailable') })).toBe(topicOf(quote))
+  const format = vi.fn(() => 'ignored')
+  expect(topicOf(quote + '\n**My question**', format)).toBe('**My question**')
+  expect(format).not.toHaveBeenCalled()
+})
+
 describe('topicOf（首条消息 → 内容身份）', () => {
   it('折叠多行与连续空白为单空格', () => {
     expect(topicOf('部署泳道\n为啥   又挂了？\n\n查一下')).toBe('部署泳道 为啥 又挂了？ 查一下')

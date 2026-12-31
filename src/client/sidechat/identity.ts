@@ -24,14 +24,16 @@ const TOPIC_MAX = 20
  * 剥完为空（未补充直接发送）时退回引用内容——引用即主题。
  */
 export function topicOf(text: string, plainText?: (markdown: string) => string): string | undefined {
+  const excerpt = (quote: string): string => {
+    if (!plainText || !quote) return quote
+    try { return plainText(quote).trim() || quote }
+    catch { return quote }
+  }
   text = splitSnapshotPrefix(text)?.rest ?? text
   const protocol = splitProtocolPrefix(text)
   if (protocol) {
-    text = text.slice(protocol.length).trim() || protocol.annotations.map(item => {
-      if (item.note || !plainText) return item.note || item.quote
-      try { return plainText(item.quote).trim() || item.quote }
-      catch { return item.quote }
-    }).join(' ') || protocol.documents?.map(item => item.quote).join(' ') || protocol.reflows.map(item => item.source).join(' ')
+    text = text.slice(protocol.length).trim() || protocol.annotations.map(item => item.note || excerpt(item.quote)).join(' ')
+      || protocol.documents?.map(item => item.quote).join(' ') || protocol.reflows.map(item => item.source).join(' ')
   }
   const lines = text.split('\n')
   const own = lines
@@ -40,8 +42,8 @@ export function topicOf(text: string, plainText?: (markdown: string) => string):
     .join(' ')
   const clean = own.replaceAll(/\s+/gu, ' ').trim()
   if (clean !== '') return truncate(clean)
-  const quoted = lines.filter(l => l.startsWith('>')).map(l => l.replace(/^> ?/u, '')).join(' ')
-  return truncate(quoted)
+  const quoted = lines.filter(l => l.startsWith('>')).map(l => l.replace(/^> ?/u, '')).join('\n')
+  return truncate(excerpt(quoted))
 }
 
 /** 空白折叠 + 20 码点截断；空 → undefined。 */
