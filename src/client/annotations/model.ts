@@ -59,13 +59,20 @@ export type ChatAnnotationDraft = Omit<ChatAnnotation, Assigned>
 export type DocumentAnnotationDraft = Omit<DocumentAnnotation, Assigned | 'note'>
 export type AnnotationDraft = ChatAnnotationDraft | DocumentAnnotationDraft
 
+interface SubmissionState {
+  readonly pending: boolean
+  readonly error?: string
+  /** In-memory only, while the native editor carries this submission's context. */
+  readonly stagedPrefix?: string
+}
+
 export interface AnnotationStore {
   /** Monotonic version, referentially stable between mutations (uSES-ready). */
   getSnapshot(): number
   /** Memory contents remain usable after storage access/quota failures. */
   getStorageStatus(sessionId?: string): 'persistent' | 'memory'
-  getSubmission(sessionId: string): { readonly pending: boolean; readonly error?: string }
-  setSubmission(sessionId: string, state: { pending: boolean; error?: string }): void
+  getSubmission(sessionId: string): SubmissionState
+  setSubmission(sessionId: string, state: SubmissionState): void
   subscribe(fn: () => void): () => void
   /** Create an active annotation; returns it (id/number assigned). */
   add(draft: ChatAnnotationDraft): ChatAnnotation
@@ -136,7 +143,7 @@ export function createAnnotationStore(
   let nextId = 1
   let version = 0
   const listeners = new Set<() => void>()
-  const submissions = new Map<string, { pending: boolean; error?: string }>()
+  const submissions = new Map<string, SubmissionState>()
   const idleSubmission = { pending: false }
 
   const countActiveOf = (sessionId: string): number =>

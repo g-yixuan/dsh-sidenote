@@ -95,8 +95,16 @@ export function stripInputPrefix(input: SessionInput, prefix: string): boolean {
   return true
 }
 
-const pendingRollbacks = new WeakMap<SessionInput, () => void>()
-export function cancelInputRollback(input: SessionInput): void { pendingRollbacks.get(input)?.() }
+const pendingRollbacks = new WeakMap<SessionInput, { prefix: string; dispose(): void }>()
+export function cancelInputRollback(input: SessionInput): void { pendingRollbacks.get(input)?.dispose() }
+
+/** A receipt can time out while the native editor still holds the frozen payload. */
+export function frozenRollbackPrefix(input: SessionInput | undefined): string | undefined {
+  const rollback = input && pendingRollbacks.get(input)
+  if (!input || !rollback) return undefined
+  const { phase, draft } = input.state.getSnapshot()
+  return phase !== 'plain' && phase !== 'claimed' && draft.startsWith(rollback.prefix) ? rollback.prefix : undefined
+}
 
 /** Detached native sends can restore their draft after promptError is published.
  * Watch that restoration once; a retry cancels this watch before adding its prefix. */
@@ -108,16 +116,18 @@ export function rollbackInputPrefix(input: SessionInput, prefix: string, onRollb
   const dispose = (): void => {
     unsubscribe()
     if (timer !== undefined) clearTimeout(timer)
-    if (pendingRollbacks.get(input) === dispose) pendingRollbacks.delete(input)
+    if (pendingRollbacks.get(input)?.dispose === dispose) pendingRollbacks.delete(input)
   }
+  pendingRollbacks.set(input, { prefix, dispose })
+  const frozen = frozenRollbackPrefix(input) !== undefined
   const check = (): void => {
-    if (input.state.getSnapshot().phase === 'plain' && stripInputPrefix(input, prefix)) {
-      dispose()
-      onRollback?.()
-    }
+    if (frozen && frozenRollbackPrefix(input)) return
+    const removed = stripInputPrefix(input, prefix)
+    if (removed || frozen) dispose()
+    if (removed) onRollback?.()
   }
-  pendingRollbacks.set(input, dispose)
   unsubscribe = input.state.subscribe(check)
-  timer = setTimeout(dispose, 15_000)
+  // Only detached drafts need a grace period. A frozen draft settles on unlock or clear.
+  if (!frozen) timer = setTimeout(dispose, 15_000)
   check()
 }

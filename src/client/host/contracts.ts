@@ -431,7 +431,7 @@ export interface SlotsService {
 export interface InputStateSnapshot {
   readonly draft: string
   /** 输入机相位（权威：input/contract.d.ts InputState.phase 字面量联合）。 */
-  readonly phase: 'plain' | 'adjudicating' | 'claimed' | 'submitting'
+  readonly phase: 'plain' | 'adjudicating' | 'claimed' | 'submitting' | 'sending'
   /** 单调草稿版本号（斜杠/@ 触发的 pick 时 CAS 用——input/contract.d.ts）。 */
   readonly draftRev?: number
   /** 待发图片附件 id 列（DraftAttachmentId——附件 rail 用）。 */

@@ -1,7 +1,7 @@
 import { createElement, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
 import type { Context, InputStateSnapshot } from '../host/contracts.ts'
-import { inputAttachmentIds, resolveInput } from '../host/input.ts'
+import { frozenRollbackPrefix, inputAttachmentIds, resolveInput } from '../host/input.ts'
 import { findSendButtonInCard } from '../host/dom.ts'
 import type { AnnotationStore } from './model.ts'
 import type { ReflowStore } from '../reflow.ts'
@@ -51,7 +51,9 @@ function ContextComposer({ Original, props, ctx, annotations, reflow }: { Origin
   const session = props.useSession(state => state)
   const busyMode = props.useBusyEnter(mode => mode)
   const sessionId = props.sessionId ?? ''
-  const pending = annotations.getSubmission(sessionId).pending
+  const { pending, stagedPrefix, error } = annotations.getSubmission(sessionId)
+  const prefix = stagedPrefix ?? (error && input?.phase !== 'plain' ? frozenRollbackPrefix(resolveInput(ctx, sessionId)) : undefined)
+  const staging = prefix && input?.draft.startsWith(prefix)
   const hasContext = annotations.countActive(sessionId) > 0 || reflow.list(sessionId).length > 0
   const contextOnly = hasContext && input?.draft.trim() === '' && (input.attachmentIds ?? input.imageIds ?? []).length === 0
   const root = useRef<HTMLDivElement>(null)
@@ -82,7 +84,7 @@ function ContextComposer({ Original, props, ctx, annotations, reflow }: { Origin
   const disabled = pending || input?.phase !== 'plain' || props.disabled || props.blocked !== undefined || session?.removed || offline || !keyboard || !props.inputActions
   const mode = session?.running ? busyMode : undefined
   const label = props.t(session?.running ? mode === 'steer' ? 'input.send.steer' : 'input.send.queue' : 'input.send')
-  return <div className={css.composerHost} ref={root}>
+  return <div className={css.composerHost} ref={root} data-sidenote-staging={staging || undefined}>
     {createElement(Original, { ...props, keyboard, useInput })}
     {contextOnly && nativeButton && createPortal(<button type="button" data-sidenote-submit className={nativeButton.className} disabled={disabled} aria-label={label} title={label} onClick={() => { keyboard?.submit(mode, 'click') }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg>

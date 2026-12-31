@@ -39,6 +39,9 @@
 .userContextHost { display: contents; }
 /* Slot-level flex order must target a box, including when another plugin styles it. */
 .composerHost { display: block; min-width: 0; }
+/* The editor temporarily holds the wire payload until native admission. Keep
+   the input itself mounted and sized like a cleared draft during this gap. */
+.composerHost[data-sidenote-staging] :global([data-composer-input]) > * { display: none; }
 :global([data-sidenote-context-replaced]) { display: none !important; }
 .sentChips { display: inline; white-space: normal; }
 .sentChipGroup { display: inline; }

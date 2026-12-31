@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Annotation } from '../../src/client/annotations/model.ts'
 import { restartHost } from './host'
-import { dragBetween, dragText, openGeneralSettings, openSideChat, prepareSeedPage, registerSeedWorkspace, revealForReading, selectModel, sessionEventsOf, sideChatOf, userMessagesOf } from './journey'
+import { dragBetween, dragText, openGeneralSettings, openSideChat, prepareSeedPage, registerSeedWorkspace, revealForReading, selectModel, sessionEventsOf, sideChatOf, userMessagesOf, watchComposerFrames } from './journey'
 
 test.use({ viewport: { width: 1280, height: 1000 } })
 test.beforeAll(registerSeedWorkspace)
@@ -101,7 +101,9 @@ test('body-only selection survives display changes and rejects visible process c
   await processOpen(page, main, 3, false)
   await selectModel(page, main, 'Controlled E2E')
   const prompt = 'Finish the body-selection check ' + randomUUID()
+  const checkFrames = await watchComposerFrames(main.locator('[data-composer-input]'))
   await send(main, id, prompt)
+  await checkFrames()
   expect(userMessagesOf(id).findLast(text => text.includes(prompt))).toContain(`<quote>${saved.text}</quote>`)
   await setReplies(page, 'final')
 })
