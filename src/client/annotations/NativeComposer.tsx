@@ -1,7 +1,7 @@
 import { createElement, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
 import type { Context, InputStateSnapshot } from '../host/contracts.ts'
-import { inputAttachmentIds, resolveInput } from '../host/input.ts'
+import { frozenRollbackPrefix, inputAttachmentIds, resolveInput } from '../host/input.ts'
 import { findSendButtonInCard } from '../host/dom.ts'
 import type { AnnotationStore } from './model.ts'
 import type { ReflowStore } from '../reflow.ts'
@@ -51,8 +51,9 @@ function ContextComposer({ Original, props, ctx, annotations, reflow }: { Origin
   const session = props.useSession(state => state)
   const busyMode = props.useBusyEnter(mode => mode)
   const sessionId = props.sessionId ?? ''
-  const { pending, stagedPrefix } = annotations.getSubmission(sessionId)
-  const staging = pending && stagedPrefix && input?.draft.startsWith(stagedPrefix)
+  const { pending, stagedPrefix, error } = annotations.getSubmission(sessionId)
+  const prefix = stagedPrefix ?? (error && input?.phase !== 'plain' ? frozenRollbackPrefix(resolveInput(ctx, sessionId)) : undefined)
+  const staging = prefix && input?.draft.startsWith(prefix)
   const hasContext = annotations.countActive(sessionId) > 0 || reflow.list(sessionId).length > 0
   const contextOnly = hasContext && input?.draft.trim() === '' && (input.attachmentIds ?? input.imageIds ?? []).length === 0
   const root = useRef<HTMLDivElement>(null)

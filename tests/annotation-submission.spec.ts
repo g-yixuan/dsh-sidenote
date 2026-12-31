@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from 'vitest'
-import type { Context, SessionInput } from '../src/client/host/contracts.ts'
+import type { Context, InputStateSnapshot, SessionInput } from '../src/client/host/contracts.ts'
+import { frozenRollbackPrefix } from '../src/client/host/input.ts'
 import { createAnnotationStore } from '../src/client/annotations/model.ts'
 import { submitAnnotations } from '../src/client/annotations/send.ts'
 import { buildProtocolBlock } from '../src/client/annotations/format.ts'
@@ -23,7 +24,7 @@ function harness(modern = false) {
   const node: { kind: string; seq: number; messageId?: string; content: { type: string; text: string }[] } = { kind: 'user', seq: 1, content: [{ type: 'text', text: wire }] }
   const session = observable({ sessionId: 'child', running: false, nodes: [node], queue: modern ? undefined : [] as unknown[], promptError: null as unknown, pendingSubmissions: [] as unknown[] })
   const inbox = observable({ 'next-turn': [] as unknown[], 'next-step': [] as unknown[] })
-  const inputState = observable({ draft: '正文', phase: 'plain' as const })
+  const inputState = observable<InputStateSnapshot>({ draft: '正文', phase: 'plain' })
   const submitted = vi.fn()
   let sentText = ''
   const input = {
@@ -36,7 +37,7 @@ function harness(modern = false) {
     sessions: { binding: (id: string) => { expect(id).toBe('child'); return { session: { ...session, projections: { faceOf: () => inbox } } } } },
     get: () => undefined,
   } as unknown as Context
-  return { store, quote, wire, session, inbox, input, submitted, ctx, sentText: () => sentText,
+  return { store, quote, wire, session, inbox, input, inputState, submitted, ctx, sentText: () => sentText,
     send: () => submitAnnotations({ ctx, store, sessionId: 'child', input, annotations: store.listActive('child') }) }
 }
 
@@ -99,6 +100,35 @@ describe('controlled quote admission', () => {
     expect(h.input.state.getSnapshot().draft).toBe('正文（提交期间追加）')
     expect(h.store.get(h.quote.id)?.state).toBe('active')
     expect(h.store.getSubmission('child').error).toBe('拒绝入队')
+  })
+
+  it.each(['reject', 'clear', 'replace'])('keeps a timed-out submission isolated until native unlock: %s', async outcome => {
+    vi.useFakeTimers()
+    try {
+      const h = harness()
+      const sending = h.send()
+      await vi.advanceTimersByTimeAsync(0)
+      const original = h.sentText()
+      expect(original).toBe(h.wire + '\n\n正文')
+      h.inputState.set({ draft: original, phase: 'sending' })
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(await sending).toBe(false)
+      expect(frozenRollbackPrefix(h.input)).toBe(h.wire + '\n\n')
+      expect(h.inputState.getSnapshot().draft).toBe(original)
+
+      const draft = outcome === 'reject' ? original : outcome === 'clear' ? '' : '后续输入'
+      h.inputState.set({ draft, phase: 'plain' })
+      expect(frozenRollbackPrefix(h.input)).toBeUndefined()
+      expect(h.inputState.getSnapshot().draft).toBe(outcome === 'reject' ? '正文' : draft)
+      if (outcome === 'reject') {
+        const retry = h.send()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(h.submitted).toHaveBeenCalledTimes(2)
+        expect(h.sentText()).toBe(original)
+        h.session.set({ ...h.session.getSnapshot(), nodes: [{ kind: 'user', seq: 2, content: [{ type: 'text', text: original }] }] })
+        expect(await retry).toBe(true)
+      }
+    } finally { vi.useRealTimers() }
   })
 
   it('cleans a native draft restored after the rejection notification', async () => {
